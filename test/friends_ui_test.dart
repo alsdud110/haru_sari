@@ -102,6 +102,16 @@ void main() {
     await settle(tester);
     expect(find.text('아직 친구가 없어요'), findsOneWidget);
 
+    // 다른 사람이 나를 추가했으면 (서로 친구) 새로고침 버튼으로 바로 보인다
+    server.following.add('friend-1');
+    await tester.tap(find.byTooltip('새로고침'));
+    await settle(tester);
+    expect(find.text('하루친구'), findsOneWidget);
+    server.following.clear();
+    await tester.tap(find.byTooltip('새로고침'));
+    await settle(tester);
+    expect(find.text('아직 친구가 없어요'), findsOneWidget);
+
     // 틀린 형식은 확인이 꺼져 있다
     await tester.tap(find.text('코드로 추가').first);
     await settle(tester);
