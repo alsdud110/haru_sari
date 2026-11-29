@@ -174,6 +174,13 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('루틴 공유'));
     await settle(tester);
+    // 처음엔 전부 골라져 있다 → 전체 해제 → 전체 선택
+    await tester.tap(find.text('전체 해제'));
+    await tester.pump();
+    expect(find.text('루틴을 하나 이상 골라 주세요'), findsOneWidget);
+    await tester.tap(find.text('전체 선택'));
+    await tester.pump();
+    expect(find.text('루틴을 하나 이상 골라 주세요'), findsNothing);
     await tester.tap(find.text('카카오톡으로 보내기'));
     await settle(tester);
     expect(server.shareCode, 'MYCQDE23');
@@ -287,6 +294,8 @@ void main() {
       await tester.tap(find.text('그냥 시작하기'));
       await settle(tester);
       expect(find.text('하루친구님이 루틴을 공유했어요'), findsNothing);
+      // 구경하지 않아도 초대한 사람과 친구가 돼 있다 (claim_invite 가 서로 맺는다)
+      expect(server.following, contains('friend-1'));
       expect(tester.takeException(), isNull);
     });
 

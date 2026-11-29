@@ -107,7 +107,7 @@ abstract class Remote {
     required List<SharedRoutine> routines,
   });
 
-  /// 공유를 멈춘다. 코드가 사라지고 나를 추가한 친구 관계도 끊긴다.
+  /// 공유를 멈춘다. 코드가 사라진다 (친구는 남는다).
   Future<void> stopRoutineShare();
 
   /// 지금 공유 중이면 코드와 공유한 루틴 id. 아니면 null.
@@ -116,13 +116,13 @@ abstract class Remote {
   /// 코드로 구경. [code] 는 [InviteCode.parse] 를 거친 값.
   Future<ShareLookup> lookupShare(String code);
 
-  /// 친구 추가.
+  /// 친구 추가. 서로 친구가 된다 (상대 목록에도 내가 생긴다).
   Future<FollowResult> follow(String code);
 
-  /// 친구 끊기.
+  /// 친구 끊기. 양쪽 다 끊긴다.
   Future<void> unfollow(String owner);
 
-  /// 내 친구들의 공유 루틴 (지금 공유 중인 사람만).
+  /// 내 친구들의 공유 루틴. 공유하지 않는 친구는 루틴 없이 나온다.
   Future<List<FriendShare>> friendRoutines();
 
   /// 친구 루틴 알림 켜기/끄기 (한 사람당 [maxFriendAlarms]개).

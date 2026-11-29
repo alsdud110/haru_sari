@@ -104,7 +104,7 @@ class RoutineSharing extends ChangeNotifier {
     if (dirty) _schedule();
   }
 
-  /// 공유를 멈춘다. 코드가 사라지고 친구 관계도 끊긴다.
+  /// 공유를 멈춘다. 코드가 사라진다 (친구는 남는다).
   Future<void> stop() async {
     _timer?.cancel();
     await _remote.stopRoutineShare();

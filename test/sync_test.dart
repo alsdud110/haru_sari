@@ -248,6 +248,7 @@ class FakeServer implements Remote {
     }
     if (fail != null) return InviteClaim(result: fail, wallet: wallet);
     inviteClaimed = true;
+    following.add(others[code]!.owner!); // 보상을 받으면 초대한 사람과 친구가 된다
     coins += InviteRules.newFriendCoins;
     return InviteClaim(result: ClaimResult.ok, gained: InviteRules.newFriendCoins, wallet: wallet);
   }
