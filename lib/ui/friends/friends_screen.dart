@@ -22,6 +22,7 @@ class FriendsScreen extends StatefulWidget {
 class _FriendsScreenState extends State<FriendsScreen> {
   List<FriendShare>? _friends;
   bool _failed = false;
+  final _refresh = GlobalKey<RefreshIndicatorState>();
 
   @override
   void initState() {
@@ -75,6 +76,12 @@ class _FriendsScreenState extends State<FriendsScreen> {
       appBar: AppBar(
         title: const Text('친구 루틴'),
         actions: [
+          IconButton(
+            tooltip: '새로고침',
+            // 목록이 있으면 당겨서 새로고침과 같은 돌림표를 보여 준다
+            onPressed: () => _refresh.currentState?.show() ?? _load(),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
           TextButton.icon(
             onPressed: _enterCode,
             icon: const Icon(Icons.person_add_alt_rounded, size: 20),
@@ -94,6 +101,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
           : friends == null
           ? const Center(child: CircularProgressIndicator.adaptive())
           : RefreshIndicator.adaptive(
+              key: _refresh,
               onRefresh: _load,
               child: friends.isEmpty
                   ? ListView(
