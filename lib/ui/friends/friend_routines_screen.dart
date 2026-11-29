@@ -78,7 +78,7 @@ class _FriendRoutinesScreenState extends State<FriendRoutinesScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
         title: Text('${f.displayName}님을 친구에서 뺄까요?'),
-        content: const Text('상대에게 알림은 가지 않아요.\n내 루틴에 추가한 루틴은 그대로 남아요.'),
+        content: const Text('상대 친구 목록에서도 빠지고, 알림은 가지 않아요.\n내 루틴에 추가한 루틴은 그대로 남아요.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('그대로 둘게요')),
           TextButton(

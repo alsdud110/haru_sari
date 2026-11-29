@@ -25,7 +25,7 @@ Future<bool> showInviteRewardDone(BuildContext context, int gained) async {
     builder: (ctx) => AlertDialog(
       backgroundColor: AppColors.surface,
       title: Text('친구 링크로 와서 $gained코인 받았어요!'),
-      content: const Text('초대한 친구도 코인을 받았어요.\n친구가 공유한 루틴을 구경해 볼까요?'),
+      content: const Text('초대한 친구도 코인을 받았고,\n서로 친구가 됐어요. 친구 루틴을 구경해 볼까요?'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('그냥 시작하기')),
         TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('친구 루틴 구경하기')),

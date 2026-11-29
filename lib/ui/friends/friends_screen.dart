@@ -127,7 +127,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                             onTap: () => _open(f),
                             leading: FriendMinimi(f.look, width: 44),
                             title: Text(f.displayName, style: t.titleMedium),
-                            subtitle: Text('루틴 ${f.routines.length}개', style: t.bodySmall),
+                            subtitle: Text(f.routines.isEmpty ? '공유한 루틴이 없어요' : '루틴 ${f.routines.length}개', style: t.bodySmall),
                             trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
                           ),
                         );

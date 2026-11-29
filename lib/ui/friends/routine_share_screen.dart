@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../app.dart';
 import '../../config.dart';
 import '../../data/friends.dart';
+import '../../data/models.dart';
 import '../../data/routine_sharing.dart';
 import '../../theme/tokens.dart';
 import '../auth_screens.dart' show kakaoLabel, kakaoSymbolSvg, kakaoYellow;
@@ -79,12 +80,20 @@ class _RoutineShareScreenState extends State<RoutineShareScreen> {
     } else {
       next.remove(id);
     }
+    _set(sh, next);
+  }
+
+  void _set(RoutineSharing sh, Set<String> next) {
     if (sh.isOn) {
       sh.setIds(next);
     } else {
       setState(() => _draft = next);
     }
   }
+
+  /// 전체 선택 / 전체 해제 (선택은 [RoutineSharing.maxRoutines]개까지)
+  void _toggleAll(RoutineSharing sh, List<Routine> routines, bool all) =>
+      _set(sh, all ? {for (final r in routines.take(RoutineSharing.maxRoutines)) r.id} : {});
 
   /// 공유 전이면 서버에 공유를 만들고 코드를 받는다.
   Future<String?> _ensureCode(RoutineSharing sh) async {
@@ -157,7 +166,7 @@ class _RoutineShareScreenState extends State<RoutineShareScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
         title: const Text('루틴 공유를 멈출까요?'),
-        content: const Text('지금 코드는 더는 쓸 수 없고,\n나를 추가한 친구 목록에서도 빠져요.\n다시 공유하면 새 코드가 만들어져요.'),
+        content: const Text('지금 코드는 더는 쓸 수 없고,\n친구에게 내 루틴이 보이지 않아요. 친구는 그대로 남아요.\n다시 공유하면 새 코드가 만들어져요.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('그대로 둘게요')),
           TextButton(
@@ -201,6 +210,8 @@ class _RoutineShareScreenState extends State<RoutineShareScreen> {
       builder: (context, _) {
         final routines = s.sortedRoutines;
         final picked = _picked(sh);
+        final allPicked =
+            routines.every((r) => picked.contains(r.id)) || picked.length >= RoutineSharing.maxRoutines;
         final code = sh.code;
         return Scaffold(
           appBar: AppBar(title: const Text('루틴 공유')),
@@ -213,8 +224,16 @@ class _RoutineShareScreenState extends State<RoutineShareScreen> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(Space.gutter, Space.sm, Space.gutter, Space.xl),
                   children: [
-                    Text('친구에게 보여 줄 루틴을 골라요', style: t.titleMedium),
-                    const SizedBox(height: Space.md),
+                    Row(
+                      children: [
+                        Expanded(child: Text('친구에게 보여 줄 루틴을 골라요', style: t.titleMedium)),
+                        TextButton(
+                          onPressed: _busy ? null : () => _toggleAll(sh, routines, !allPicked),
+                          child: Text(allPicked ? '전체 해제' : '전체 선택'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Space.sm),
                     Panel(
                       padding: const EdgeInsets.symmetric(vertical: Space.xs),
                       child: Column(

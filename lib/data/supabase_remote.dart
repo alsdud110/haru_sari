@@ -170,7 +170,7 @@ class SupabaseRemote implements Remote {
   }
 
   @override
-  Future<void> unfollow(String owner) => _c.from('friend_follows').delete().eq('follower', uid).eq('owner', owner);
+  Future<void> unfollow(String owner) => _c.rpc<void>('unfriend', params: {'p_friend': owner});
 
   // supabase/migrations/20261127000000_invite_rewards.sql
 
