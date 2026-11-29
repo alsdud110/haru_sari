@@ -59,6 +59,8 @@ class _RoutineShareScreenState extends State<RoutineShareScreen> {
       }
     }
     if (mounted) setState(() => _loading = false);
+    // 보내기 전에도 내 코드가 보이게: 처음 열면 바로 만든다 (직접 멈춘 뒤에는 보내기를 눌러야 다시 만든다)
+    if (sh != null && mounted && !sh.isOn && !sh.stopped && _picked(sh).isNotEmpty) await _ensureCode(sh);
   }
 
   Set<String> _picked(RoutineSharing sh) {

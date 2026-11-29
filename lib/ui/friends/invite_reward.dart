@@ -6,6 +6,7 @@ import '../../data/friends.dart';
 import '../../data/sync.dart';
 import '../../theme/tokens.dart';
 import '../motion.dart';
+import 'friends_screen.dart' show CodePrefix;
 
 /// 초대 보상 (3단계, PLAN_FRIEND_SHARE.md "앱이 없는 친구").
 
@@ -44,7 +45,7 @@ class _InviteCodeDialog extends StatefulWidget {
 }
 
 class _InviteCodeDialogState extends State<_InviteCodeDialog> {
-  late final _c = TextEditingController(text: widget.prefill == null ? '' : InviteCode.display(widget.prefill!));
+  late final _c = TextEditingController(text: widget.prefill == null ? '' : InviteCode.body(widget.prefill!));
   late String? _code = widget.prefill;
   String? _error;
   bool _busy = false;
@@ -62,7 +63,7 @@ class _InviteCodeDialogState extends State<_InviteCodeDialog> {
       setState(() => _error = '복사한 글에서 코드를 찾지 못했어요');
       return;
     }
-    _c.text = InviteCode.display(code);
+    _c.text = InviteCode.body(code);
     setState(() {
       _code = code;
       _error = null;
@@ -114,7 +115,9 @@ class _InviteCodeDialogState extends State<_InviteCodeDialog> {
           maxLength: 20,
           textCapitalization: TextCapitalization.characters,
           decoration: InputDecoration(
-            hintText: 'HARU-XXXX-XXXX',
+            prefixIcon: const CodePrefix(),
+            prefixIconConstraints: const BoxConstraints(),
+            hintText: 'XXXX-XXXX',
             counterText: '',
             errorText: _error,
             suffixIcon: IconButton(tooltip: '붙여넣기', onPressed: _paste, icon: const Icon(Icons.content_paste_rounded)),

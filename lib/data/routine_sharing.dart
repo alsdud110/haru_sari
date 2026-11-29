@@ -36,6 +36,7 @@ class RoutineSharing extends ChangeNotifier {
   static const _kCode = 'share_code';
   static const _kIds = 'share_ids';
   static const _kSent = 'share_sent';
+  static const _kStopped = 'share_stopped';
 
   /// 한 번에 공유할 수 있는 루틴 수 (서버와 같다).
   static const maxRoutines = 30;
@@ -50,6 +51,9 @@ class RoutineSharing extends ChangeNotifier {
   /// 공유 중이면 초대 코드.
   String? get code => _code;
   bool get isOn => _code != null;
+
+  /// 사용자가 직접 공유를 멈췄는지. 멈춘 뒤에는 화면을 열어도 코드를 저절로 만들지 않는다.
+  bool get stopped => _kv.read(_kStopped) == 'true';
 
   /// 공유하는 루틴 id (지금 있는 루틴만).
   Set<String> get ids => {
@@ -94,6 +98,7 @@ class RoutineSharing extends ChangeNotifier {
       routines: snapshotFor(picked),
     );
     _timer?.cancel();
+    await _kv.write(_kStopped, '');
     await _setLocal(code: code, ids: picked, sent: sig);
     return code;
   }
@@ -108,6 +113,7 @@ class RoutineSharing extends ChangeNotifier {
   Future<void> stop() async {
     _timer?.cancel();
     await _remote.stopRoutineShare();
+    await _kv.write(_kStopped, 'true');
     await _setLocal(code: null, ids: {}, sent: null);
   }
 

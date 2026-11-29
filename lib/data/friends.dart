@@ -22,7 +22,11 @@ class InviteCode {
   }
 
   /// 보여 줄 때: `HARU-K7QM-3XPD`
-  static String display(String code) => 'HARU-${code.substring(0, 4)}-${code.substring(4)}';
+  static String display(String code) => '$prefix${body(code)}';
+
+  /// 입력 칸에는 [prefix] 를 고정으로 붙여 두고 뒤 8자만 받는다: `K7QM-3XPD`
+  static String body(String code) => '${code.substring(0, 4)}-${code.substring(4)}';
+  static const prefix = 'HARU-';
 
   /// 로그에 남길 때: 앞 2자만.
   static String masked(String code) => code.length < 2 ? '…' : '${code.substring(0, 2)}…';
