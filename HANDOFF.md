@@ -40,12 +40,13 @@
 - 다른 앱 글: 링크 하나 `https://alsdud110.github.io/haru_sari/i/?code=XXXXXXXX` → iPhone 은 App Store, Android 는 Play(코드 포함), PC 는 버튼+코드.
   이동할 곳은 두 스토어로 고정 (오픈 리다이렉트 방지), 코드는 8자 형식만 받음.
 
-### 서버 (Supabase) — 3개 모두 실행함 (2026-11-25~26)
+### 서버 (Supabase) — 4개 모두 실행함 (2026-11-25~29)
 | 파일 | 내용 |
 |---|---|
 | `supabase/migrations/20261125000000_routine_shares.sql` | `routine_shares`, `friend_follows`, `share_lookups` + 함수 5개. 틀린 코드 조회 하루 20회 제한 |
 | `supabase/migrations/20261126000000_friend_alarms.sql` | `friend_follows.alarm_ids`, `set_friend_alarm`, `my_friend_routines` 다시 만듦 |
 | `supabase/migrations/20261127000000_invite_rewards.sql` | `invite_claims`, `invite_status`, `claim_invite` (익명 계정 제외) |
+| `supabase/migrations/20261129000000_mutual_friends.sql` | 친구를 서로 맺기 (추가·초대 보상·끊기 양쪽, 공유 멈춰도 친구 유지), 기존 한쪽 친구 채움. 2026-11-29 실행함. 앱 쪽(전체 선택·끊기 양쪽)은 1.1.5 에 |
 
 남의 공유는 표를 직접 못 읽고 함수로 정해진 칸만 받는다. 앱이 보낸 값은 서버가 다시 검사한다.
 세 파일 모두 로컬 Docker(Postgres 16)에서 먼저 검증했다.
