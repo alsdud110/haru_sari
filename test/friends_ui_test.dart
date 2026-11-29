@@ -184,6 +184,9 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('루틴 공유'));
     await settle(tester);
+    // 보내기 전에도 화면을 열면 내 코드가 바로 보인다
+    expect(server.shareCode, 'MYCQDE23');
+    expect(find.text('HARU-MYCQ-DE23'), findsOneWidget);
     // 처음엔 전부 골라져 있다 → 전체 해제 → 전체 선택
     await tester.tap(find.text('전체 해제'));
     await tester.pump();
@@ -199,6 +202,19 @@ void main() {
     // 공유하는 사람에게 초대 보상 안내 한 줄
     expect(find.text(ShareCopy.inviterReward()), findsOneWidget);
     expect(find.text('HARU-MYCQ-DE23'), findsOneWidget);
+
+    // 직접 멈추면 다시 열어도 저절로 만들지 않는다
+    await tester.scrollUntilVisible(find.text('공유 멈추기'), 200);
+    await tester.tap(find.text('공유 멈추기'));
+    await settle(tester);
+    await tester.tap(find.text('멈추기'));
+    await settle(tester);
+    await tester.tap(find.byType(BackButton));
+    await settle(tester);
+    await tester.tap(find.text('루틴 공유'));
+    await settle(tester);
+    expect(server.shareCode, isNull);
+    expect(find.text('내 코드'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -275,7 +291,7 @@ void main() {
     testWidgets('Play 링크로 설치했으면 코드가 미리 채워져 있다', (tester) async {
       final invites = FakeInvites()..referrer = 'ABCDEFGH';
       await boot(tester, newAccount: true, invites: invites);
-      expect(find.text('HARU-ABCD-EFGH'), findsOneWidget);
+      expect(find.text('ABCD-EFGH'), findsOneWidget);
       await tester.tap(find.text('건너뛰기'));
       await settle(tester);
       expect(find.text('친구에게 초대받았나요?'), findsNothing);
