@@ -406,7 +406,7 @@ bool _drawPatternWall(Canvas c, ShopItem item, Rect Function(double, double, dou
             if ((i + j).isOdd) box(x, y, x + cw, y + ch, cream[0]);
           case BoxPattern.stripe:
             if (i.isOdd) box(x, y, x + cw, y + ch, cream[0]);
-          case BoxPattern.hstripe:
+          case BoxPattern.hstripe || BoxPattern.brick:
             if (j.isOdd) box(x, y, x + cw, y + ch, cream[0]);
           case BoxPattern.heart || BoxPattern.flower:
             if ((i + j).isOdd && nx > 1) continue;
@@ -473,6 +473,11 @@ final bottomColors = [for (final r in PixelPalette.bottom) Color(0xFF000000 | r[
 bool _drawWallExtra(Canvas c, ShopItem item, Rect Function(double, double, double, double) f) {
   Color px(int rgb) => Color(0xFF000000 | rgb);
   final all = f(0, 0, 1, 1), w = all.width;
+  Offset at(double x, double y) => f(x, y, x, y).topLeft;
+  void dot(double x, double y, double r, int rgb) => c.drawCircle(at(x, y), w * r, _p(px(rgb)));
+  void fill(double l, double t, double r, double b, int rgb) => c.drawRect(f(l, t, r, b), _p(px(rgb)));
+  const sg = PixelPalette.sage, gd = PixelPalette.butter;
+  final rd = PixelPalette.hair[6];
   void frame(Color inner) {
     c.drawRect(all, _p(AppColors.woodDark));
     c.drawRect(f(0.1, 0.1, 0.9, 0.9), _p(inner));
@@ -543,6 +548,164 @@ bool _drawWallExtra(Canvas c, ShopItem item, Rect Function(double, double, doubl
         c.drawRRect(_rr(f(x, 0.55, x + 0.14, 0.82), 2), _p(px(PixelPalette.terracotta[1])));
         c.drawOval(f(x - 0.04, 0.2, x + 0.18, 0.6), _p(px(leaf)));
       }
+    // ───────── 크리스마스 ─────────
+    case 'wreath_xmas':
+      Offset ring(double a, double r) => at(0.5 + math.cos(a) * r, 0.44 + math.sin(a) * r * 0.92);
+      c.drawPath(
+        Path()
+          ..fillType = PathFillType.evenOdd
+          ..addOval(f(0.08, 0.06, 0.92, 0.84))
+          ..addOval(f(0.3, 0.24, 0.7, 0.64)),
+        _p(px(sg[3])),
+      );
+      // 솔잎 덩어리 두 겹
+      for (var i = 0; i < 16; i++) {
+        final a = i * math.pi / 8;
+        c.drawCircle(ring(a, 0.36), w * 0.09, _p(px(i.isEven ? sg[2] : sg[1])));
+        c.drawCircle(ring(a + math.pi / 16, 0.25), w * 0.06, _p(px(i.isEven ? sg[1] : sg[0])));
+      }
+      for (final a in [0.9, 3.5]) {
+        c.drawOval(Rect.fromCenter(center: ring(a, 0.31), width: w * 0.1, height: w * 0.15), _p(px(PixelPalette.wood[2]))); // 솔방울
+      }
+      for (final a in [2.3, 5.3]) {
+        c.drawCircle(ring(a, 0.31), w * 0.065, _p(px(gd[2]))); // 금방울
+        c.drawCircle(ring(a, 0.31).translate(-w * 0.02, -w * 0.02), w * 0.025, _p(px(gd[0])));
+      }
+      for (final a in [0.2, 0.5, 1.6, 2.8, 3.1, 4.1, 4.5, 5.9]) {
+        c.drawCircle(ring(a, 0.3), w * 0.04, _p(px(rd[1]))); // 열매
+      }
+      // 리본: 고리 둘, 꼬리 둘, 매듭
+      for (final s in [-1.0, 1.0]) {
+        c.drawPath(Path()..addPolygon([at(0.5, 0.78), at(0.5 + 0.26 * s, 0.66), at(0.5 + 0.26 * s, 0.9)], true), _p(px(rd[1])));
+        c.drawPath(Path()..addPolygon([at(0.5, 0.78), at(0.5 + 0.2 * s, 0.74), at(0.5 + 0.2 * s, 0.86)], true), _p(px(rd[2])));
+        c.drawPath(Path()..addPolygon([at(0.5 + 0.03 * s, 0.8), at(0.5 + 0.16 * s, 1), at(0.5 + 0.06 * s, 1)], true), _p(px(rd[1])));
+      }
+      dot(0.5, 0.78, 0.07, rd[0]);
+    case 'garland_xmas':
+      double h(double t) => all.height * t;
+      // 두 번 늘어진 솔잎 줄 (2차 곡선 위의 점)
+      Offset curve(double t) {
+        final half = t < 0.5 ? 0.0 : 0.5, s = (t - half) * 2;
+        final a = at(half, 0.16), m = at(half + 0.25, 0.62), b = at(half + 0.5, 0.16);
+        return a * ((1 - s) * (1 - s)) + m * (2 * s * (1 - s)) + b * (s * s);
+      }
+
+      for (var i = 0; i <= 48; i++) {
+        c.drawCircle(curve(i / 48), h(0.12), _p(px(sg[3])));
+      }
+      for (var i = 0; i <= 48; i++) {
+        final p = curve(i / 48);
+        c.drawCircle(p.translate(0, -h(0.04)), h(0.06), _p(px(i % 3 == 0 ? sg[1] : sg[2]))); // 잎결
+      }
+      for (final t in [0.2, 0.62, 0.88]) {
+        c.drawOval(Rect.fromCenter(center: curve(t).translate(0, h(0.08)), width: w * 0.03, height: h(0.14)), _p(px(PixelPalette.wood[2])));
+      }
+      const bulbs = [0, 1, 2, 3, 4, 0, 1, 2, 3, 4];
+      for (var i = 0; i < bulbs.length; i++) {
+        final p = curve((i + 0.5) / bulbs.length);
+        final color = [rd[0], gd[1], PixelPalette.sky[1], PixelPalette.hair[4][0], PixelPalette.cream[0]][bulbs[i]];
+        c.drawRect(Rect.fromCenter(center: p.translate(0, h(0.1)), width: w * 0.025, height: h(0.08)), _p(px(PixelPalette.ink[0])));
+        c.drawOval(Rect.fromCenter(center: p.translate(0, h(0.24)), width: w * 0.045, height: h(0.22)), _p(px(color)));
+      }
+      for (final x in [0.0, 0.5, 1.0]) {
+        // 매단 곳 리본 (고리 둘 + 꼬리)
+        final o = at(x, 0.16);
+        c.drawOval(Rect.fromCenter(center: o.translate(-w * 0.03, 0), width: w * 0.05, height: h(0.2)), _p(px(rd[1])));
+        c.drawOval(Rect.fromCenter(center: o.translate(w * 0.03, 0), width: w * 0.05, height: h(0.2)), _p(px(rd[1])));
+        c.drawRect(Rect.fromLTWH(o.dx - w * 0.015, o.dy, w * 0.03, h(0.32)), _p(px(rd[2])));
+        c.drawCircle(o, h(0.07), _p(px(rd[0])));
+      }
+    case 'stocking_xmas':
+      fill(0.26, 0, 0.32, 0.08, PixelPalette.wood[2]); // 고리
+      // 위로 삐져나온 지팡이 사탕
+      fill(0.56, 0, 0.64, 0.1, rd[1]);
+      fill(0.56, 0.03, 0.64, 0.05, PixelPalette.cream[0]);
+      fill(0.48, 0, 0.56, 0.03, rd[1]);
+      fill(0.26, 0.24, 0.68, 0.66, rd[1]); // 다리
+      fill(0.62, 0.24, 0.68, 0.66, rd[2]);
+      fill(0.26, 0.33, 0.68, 0.45, PixelPalette.cream[0]); // 눈꽃 띠
+      for (var k = 0; k < 5; k++) {
+        fill(0.28 + k * 0.08, k.isEven ? 0.36 : 0.4, 0.33 + k * 0.08, k.isEven ? 0.39 : 0.43, rd[1]);
+      }
+      c.drawRRect(_rr(f(0.26, 0.56, 0.92, 0.86), w * 0.14), _p(px(rd[1]))); // 발
+      c.drawRRect(_rr(f(0.26, 0.64, 0.4, 0.86), w * 0.06), _p(px(sg[1]))); // 뒤꿈치·발끝
+      c.drawRRect(_rr(f(0.78, 0.56, 0.94, 0.86), w * 0.08), _p(px(sg[1])));
+      fill(0.45, 0.5, 0.49, 0.62, gd[1]); // 별
+      fill(0.41, 0.54, 0.53, 0.58, gd[1]);
+      fill(0.2, 0.06, 0.74, 0.25, PixelPalette.cream[0]); // 털 단
+      for (final (x, y) in [(0.26, 0.1), (0.42, 0.18), (0.58, 0.09), (0.68, 0.19), (0.34, 0.21)]) {
+        fill(x, y, x + 0.05, y + 0.03, PixelPalette.cream[2]);
+      }
+    case 'frame_rudolph':
+      fill(0, 0, 1, 1, PixelPalette.wood[2]); // 액자 테와 금빛 안쪽 테
+      fill(0.06, 0.05, 0.94, 0.95, gd[2]);
+      fill(0.12, 0.1, 0.88, 0.9, PixelPalette.sage[0]); // 연초록 바탕에 눈
+      for (final (x, y) in [(0.2, 0.18), (0.78, 0.22), (0.24, 0.74), (0.8, 0.7), (0.5, 0.14)]) {
+        fill(x, y, x + 0.04, y + 0.03, PixelPalette.cream[0]);
+      }
+      // 뿔
+      for (final sx in [-1.0, 1.0]) {
+        Offset p(double dx, double y) => at(0.5 + sx * dx, y);
+        c.drawLine(p(0.14, 0.42), p(0.26, 0.16), Paint()..color = px(PixelPalette.wood[0])..strokeWidth = w * 0.07);
+        c.drawLine(p(0.2, 0.28), p(0.34, 0.24), Paint()..color = px(PixelPalette.wood[0])..strokeWidth = w * 0.06);
+        dot(0.5 + sx * 0.22, 0.42, 0.09, PixelPalette.hair[1][2]); // 귀
+      }
+      c.drawOval(f(0.27, 0.32, 0.73, 0.8), _p(px(PixelPalette.hair[1][1]))); // 얼굴
+      c.drawOval(f(0.34, 0.58, 0.66, 0.84), _p(px(PixelPalette.floor[0]))); // 주둥이
+      dot(0.41, 0.5, 0.045, PixelPalette.ink[1]); // 눈
+      dot(0.59, 0.5, 0.045, PixelPalette.ink[1]);
+      dot(0.5, 0.64, 0.1, rd[1]); // 빛나는 코
+      dot(0.47, 0.61, 0.035, PixelPalette.terracotta[0]);
+      fill(0.36, 0.86, 0.64, 0.9, rd[1]); // 목에 리본
+      dot(0.5, 0.88, 0.05, gd[1]);
+    case 'window_snow':
+      final glass = f(0.16, 0.12, 0.84, 0.94);
+      fill(0.1, 0.06, 0.9, 1, PixelPalette.cream[0]); // 창틀
+      c.save();
+      c.clipRect(glass);
+      fill(0, 0, 1, 1, PixelPalette.hair[5][2]);
+      fill(0, 0, 1, 0.34, PixelPalette.hair[5][1]); // 위쪽 하늘
+      dot(0.68, 0.26, 0.08, gd[0]); // 초승달
+      dot(0.72, 0.23, 0.07, PixelPalette.hair[5][1]);
+      for (final (x, y) in [(0.24, 0.18), (0.38, 0.4), (0.3, 0.6), (0.6, 0.44), (0.76, 0.56), (0.44, 0.22), (0.56, 0.66), (0.22, 0.42)]) {
+        fill(x, y, x + 0.025, y + 0.03, PixelPalette.cream[0]); // 눈송이
+      }
+      for (final (x, s) in [(0.28, 1.0), (0.42, 0.7), (0.72, 0.9)]) {
+        // 창밖 전나무와 쌓인 눈
+        for (final (k, y0) in [0.0, 0.1].indexed) {
+          final b = 0.9 - y0 * s, t = b - 0.18 * s, hw = (0.1 - k * 0.025) * s;
+          c.drawPath(Path()..addPolygon([at(x - hw, b), at(x + hw, b), at(x, t)], true), _p(px(sg[3])));
+          c.drawPath(Path()..addPolygon([at(x - hw * 0.5, t + 0.09 * s), at(x, t), at(x + hw * 0.3, t + 0.06 * s)], true), _p(px(PixelPalette.cream[0])));
+        }
+      }
+      c.drawOval(f(0.1, 0.84, 0.56, 1.04), _p(px(PixelPalette.cream[1])));
+      c.drawOval(f(0.44, 0.86, 0.9, 1.04), _p(px(PixelPalette.cream[0])));
+      for (final (x, y, sx) in [(0.16, 0.12, 1.0), (0.84, 0.12, -1.0)]) {
+        c.drawPath(Path()..addPolygon([at(x, y), at(x + 0.1 * sx, y), at(x, y + 0.08)], true), _p(px(PixelPalette.cream[0]))); // 성에
+      }
+      c.restore();
+      fill(0.48, 0.12, 0.52, 0.94, PixelPalette.cream[0]);
+      fill(0.16, 0.5, 0.84, 0.53, PixelPalette.cream[0]);
+      fill(0.08, 0.94, 0.92, 1, PixelPalette.cream[2]); // 창턱
+      // 빨간 커튼 (주름)과 금빛 끈
+      for (final (l, r) in [(0.0, 0.24), (0.76, 1.0)]) {
+        fill(l, 0.06, r, 1, rd[1]);
+        for (var x = l + 0.05; x < r - 0.02; x += 0.08) {
+          fill(x, 0.06, x + 0.025, 1, rd[2]);
+        }
+        fill(l, 0.56, r, 0.61, gd[1]);
+        fill(l + 0.08, 0.61, l + 0.12, 0.68, gd[2]); // 술
+      }
+      fill(0, 0, 1, 0.06, PixelPalette.wood[2]); // 봉
+      // 봉 위로 늘어진 솔잎 장식과 리본
+      for (var i = 0; i <= 30; i++) {
+        final t = i / 30, y = 0.04 + 0.08 * math.sin(t * math.pi * 2).abs();
+        dot(t, y, 0.045, i.isEven ? sg[2] : sg[3]);
+        if (i % 5 == 2) dot(t, y + 0.03, 0.022, [rd[0], gd[1], PixelPalette.sky[1]][i ~/ 5 % 3]);
+      }
+      c.drawPath(Path()..addPolygon([at(0.5, 0.05), at(0.42, 0.0), at(0.42, 0.1)], true), _p(px(rd[1])));
+      c.drawPath(Path()..addPolygon([at(0.5, 0.05), at(0.58, 0.0), at(0.58, 0.1)], true), _p(px(rd[1])));
+      dot(0.5, 0.05, 0.025, rd[0]);
     default:
       return false;
   }

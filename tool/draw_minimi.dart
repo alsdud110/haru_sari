@@ -1020,6 +1020,312 @@ final moreAccessories = <String, Draw>{
   'ear_drop': earring(const ['.d.', '.d.', '.b.', 'bbs', '.s.'], const {'b': 0x9DBBD8, 's': 0x6F8FB8, 'd': _goldDark}),
 };
 
+// ───────── 크리스마스 (2026-12) ─────────
+
+/// 상의 (다리 없음)
+final xmasTops = <String, Body>{
+  // 빨간 니트: 가슴에 눈꽃 띠, 군데군데 눈송이
+  'xmas_knit': top((x, y, l, r) {
+    if (y <= torsoTop + 1 || y >= torsoBottom - 1) return redR[2]; // 목·밑단 골지
+    if (y == 53 || y == 61) return sage[1]; // 띠 테두리 초록 줄
+    if (y == 54 || y == 60) return cream[0];
+    if (y > 54 && y < 60) return (x + y) % 4 == 0 || (x - y) % 4 == 0 ? redR[1] : cream[0]; // 눈꽃 띠
+    if ((x * 3 + y * 5) % 11 == 0) return cream[0];
+    return x >= r - 2 ? redR[2] : redR[1];
+  }, ((x, y, l, r) => y >= 59 ? redR[2] : (y == 55 || y == 56 ? cream[0] : (x >= r - 1 ? redR[2] : redR[1])), 10)),
+  // 루돌프 후드티: 가슴에 사슴 얼굴(빨간 코), 목 뒤 후드
+  'rudolph_hoodie': top((x, y, l, r) {
+    const face = ['.e...e.', '..ccc..', '.ccrcc.', '..ccc..'];
+    final dx = x - ((l + r) ~/ 2 - 3), dy = y - 54;
+    if (dy >= 0 && dy < 4 && dx >= 0 && dx < 7) {
+      final k = face[dy][dx];
+      if (k != '.') return {'e': ink, 'c': cream[0], 'r': redR[1]}[k]!;
+    }
+    final m = (l + r) ~/ 2;
+    if ((x == m - 2 || x == m + 3) && y >= 51 && y <= 53) return y == 53 ? redR[1] : cream[1]; // 방울 끈
+    if ((y == 60 && x >= l + 3 && x <= r - 3) || (y > 60 && y <= 64 && (x == l + 3 || x == r - 3))) return woodR[2]; // 주머니
+    return shaded(woodR)(x, y, l, r);
+  }, ((x, y, l, r) => y >= 57 || x >= r - 1 ? woodR[2] : woodR[1], 10), extra: hood(woodR)),
+  // 초록 가디건: 안에 크림 티, 금단추, 방울 무늬
+  'xmas_cardigan': top((x, y, l, r) {
+    final m = (l + r) ~/ 2;
+    if (x == m || x == m + 1) return cream[0];
+    if (x == m - 1 && y >= 53 && (y - 53) % 4 == 0) return butter[2];
+    if (y >= torsoBottom - 1) return redR[1]; // 밑단
+    if (floret(x, y)) return (x + y).isEven ? redR[1] : butter[1];
+    return shaded(sage)(x, y, l, r);
+  }, ((x, y, l, r) => y >= 59 ? redR[1] : (x >= r - 1 ? sage[2] : sage[1]), 10)),
+  // 하늘색 패딩: 누빔 줄, 하얀 털 목깃, 가슴에 눈송이
+  'snow_puffer': top((x, y, l, r) {
+    if (y <= torsoTop + 1) return cream[0];
+    final dx = x - (l + 3), dy = y - 55;
+    if (dx >= 0 && dx < 3 && dy >= 0 && dy < 3 && (dx == 1 || dy == 1)) return cream[0]; // 눈송이
+    return (y - torsoTop) % 4 == 1 || x >= r - 1 ? denim[2] : (x == l + 1 ? denim[0] : denim[1]);
+  }, ((x, y, l, r) => (y - torsoTop) % 4 == 1 || x >= r - 1 ? denim[2] : denim[1], 10), extra: hood(cream)),
+};
+
+/// 목 뒤로 넘긴 후드 (머리 둘레는 비운다)
+void Function(Cel c, bool side, int u) hood(Ramp k) => (c, side, u) => c.stamp(
+  area(
+    (x, y) =>
+        y - u >= 47 &&
+        y - u <= 50 &&
+        x >= (side ? 22 : 19) &&
+        x <= (side ? 33 : 44) &&
+        !inHead(x, y - u) &&
+        !inHead(x - 1, y - u) &&
+        !inHead(x + 1, y - u) &&
+        !inHead(x, y - u - 1),
+    (x, y) => y - u >= 50 ? k[2] : k[1],
+  ),
+);
+
+/// 타탄 체크: 4px마다 짙은 줄, 줄이 만나는 곳은 [cross]
+int tartan(Ramp k, int cross, int x, int y, int r) {
+  final a = x % 4 == 0, b = y % 4 == 0;
+  if (a && b) return cross;
+  return a || b || x >= r - 1 ? k[2] : k[1];
+}
+
+/// 하의
+final xmasBottoms = <String, Bottom>{
+  'tartan_skirt': (c, side, u) => skirt(c, side, 9, 3, (x, y, l, r) => y == 72 ? (x.isEven ? cream[1] : cream[2]) : tartan(redR, butter[1], x, y, r)),
+  'tartan_pants': (c, side, u) => drawLegs(c, side, (x, y, l, r) => tartan(sage, redR[1], x, y, r), shoeFill),
+};
+
+/// 원피스·세트
+final xmasSets = <String, Draw>{
+  // 산타 옷: 하얀 털 단, 검은 벨트와 금빛 버클, 무릎까지 오는 코트, 바지와 장화
+  'santa': (c, side, u, _) {
+    drawLegs(c, side, limb(redR), null, bottom: 80);
+    for (final (l, r) in side ? [sideShoe] : frontShoes) {
+      c.stamp(rect(l, 80, r, 86, (x, y) => y == 80 ? charcoal[0] : (x >= r - 1 ? charcoal[2] : charcoal[1])));
+    }
+    drawBody(
+      c,
+      side,
+      u,
+      top((x, y, l, r) {
+        final m = (l + r + 1) ~/ 2;
+        if (y >= 59 && y <= 62 && !side && x >= m - 2 && x <= m + 1) {
+          return (y == 60 || y == 61) && (x == m - 1 || x == m) ? charcoal[1] : butter[1]; // 버클
+        }
+        if (y == 60 || y == 61) return charcoal[1]; // 벨트
+        if (y <= torsoTop + 1) return (x * 3 + y) % 5 == 0 ? cream[1] : cream[0]; // 목 털
+        if (!side && (x == m - 1 || x == m)) return y % 3 == 0 ? cream[1] : cream[0]; // 앞섶 털
+        return x >= r - 2 ? redR[2] : (x == l + 1 && y < 59 ? redR[0] : redR[1]);
+      }, ((x, y, l, r) => y >= 58 ? cream[0] : (x >= r - 1 ? redR[2] : redR[1]), 10)),
+    );
+    skirt(c, side, 10, 4, (x, y, l, r) {
+      if (y >= 72) return cream[x % 3 == 0 ? 1 : 0]; // 밑단 털
+      if (!side && (x == 31 || x == 32)) return cream[0];
+      return x >= r - 1 ? redR[2] : redR[1];
+    }, withShoes: false);
+  },
+  // 초록 원피스: 하얀 칼라와 빨간 리본, 털 밑단
+  'xmas_dress': (c, side, u, _) {
+    drawBody(
+      c,
+      side,
+      u,
+      top((x, y, l, r) {
+        final m = (l + r + 1) ~/ 2, d = (x + .5 - m).abs();
+        if (!side && y >= 51 && y <= 53 && d <= 2.5) return d < 1 ? redR[2] : redR[1]; // 리본
+        if (flap(x, y, l, r)) return cream[0];
+        if (y == 62 || y == 63) return redR[1]; // 허리띠
+        if (!side && x == m && y >= 55 && y <= 60 && y % 2 == 1) return butter[1]; // 금단추
+        return x >= r - 2 ? sage[2] : sage[1];
+      }, ((x, y, l, r) => y >= 58 ? cream[0] : (x >= r - 1 ? sage[2] : sage[1]), 10)),
+    );
+    skirt(
+      c,
+      side,
+      13,
+      3,
+      (x, y, l, r) => y >= 76
+          ? cream[x % 3 == 0 ? 1 : 0]
+          : (floret(x, y) ? redR[1] : ((x - l) % 4 == 1 && y > 66 ? sage[2] : (x >= r - 1 ? sage[2] : sage[1]))),
+      top: 64,
+    );
+  },
+  // 캔디케인 잠옷: 빨강·크림 사선 줄무늬, 위아래 한 벌
+  'candy_pajama': (c, side, u, _) {
+    int candy(int x, int y, int l, int r) => (x + y) % 4 < 2 ? cream[0] : (x >= r - 1 ? redR[2] : redR[1]);
+    int torso(int x, int y, int l, int r) {
+      final m = (l + r + 1) ~/ 2;
+      if (flap(x, y, l, r)) return cream[0]; // 깃
+      if (!side && (x == m - 1 || x == m) && y >= 54) return y % 4 == 1 ? sage[1] : cream[0]; // 앞섶과 초록 단추
+      return candy(x, y, l, r);
+    }
+
+    drawBody(
+      c,
+      side,
+      u,
+      Body(torso: torso, arm: null, sleeve: ((x, y, l, r) => y >= 59 ? cream[0] : candy(x, y, l, r), 10), leg: candy, shoe: shoeFill),
+    );
+  },
+  // 눈사람 옷: 동그란 배, 숯 단추, 빨간 목도리. 크림 0번(신발 색)은 쓰지 않는다
+  'snowman': (c, side, u, _) {
+    final snow = [cream[1], cream[1], cream[2]];
+    drawLegs(c, side, limb(snow), shoeFill);
+    drawBody(
+      c,
+      side,
+      u,
+      top((x, y, l, r) {
+        final m = (l + r + 1) ~/ 2;
+        if (y <= torsoTop + 2) return (x + y).isEven ? redR[1] : sage[1]; // 줄무늬 목도리
+        if (!side && (x == l + 3 || x == l + 4) && y <= 58) return y == 58 ? (x.isEven ? redR[2] : cream[1]) : (y.isEven ? redR[1] : sage[1]); // 늘어진 끝과 술
+        if (!side && (x == m - 1 || x == m) && (y == 55 || y == 59 || y == 63)) return charcoal[1]; // 단추
+        return x >= r - 2 ? cream[2] : cream[1];
+      }, ((x, y, l, r) => y >= 58 ? (x >= r - 1 ? redR[2] : redR[1]) : (x >= r - 1 ? cream[2] : cream[1]), 10)),
+    );
+    skirt(c, side, 6, 2, (x, y, l, r) => x >= r - 1 ? cream[2] : cream[1], withShoes: false); // 둥근 배
+  },
+  // 루돌프 옷: 갈색 우주복, 크림 배, 빨간 목걸이와 금방울, 발굽 장갑·신발, 꼬리
+  'reindeer': (c, side, u, _) {
+    drawBody(
+      c,
+      side,
+      u,
+      Body(
+        torso: (x, y, l, r) {
+          final m = (l + r + 1) ~/ 2;
+          if (y == torsoTop || y == torsoTop + 1) return redR[1]; // 목걸이
+          if (!side && (x == m - 1 || x == m) && (y == 52 || y == 53)) return y == 52 ? butter[1] : butter[2]; // 방울
+          if (!side && sq(x, y, m.toDouble(), 60, 4.5, 5.5, 2)) return y % 3 == 0 ? beige[1] : beige[0]; // 배
+          return x >= r - 2 ? woodR[2] : (x == l + 1 ? woodR[0] : woodR[1]);
+        },
+        arm: null,
+        sleeve: ((x, y, l, r) => y >= 59 ? charcoal[1] : (x >= r - 1 ? woodR[2] : woodR[1]), 10),
+        leg: limb(woodR),
+        shoe: (x, y, l, r) => y == 86 ? charcoal[2] : charcoal[1],
+      ),
+    );
+    if (side) c.stamp(rect(23, 58 + u, 24, 60 + u, (x, y) => beige[0])); // 꼬리
+  },
+  // 요정 옷: 초록 튜닉, 빨간 깃, 벨트, 빨강·크림 줄무늬 다리
+  'elf': (c, side, u, _) {
+    drawLegs(c, side, (x, y, l, r) => y % 4 < 2 ? (x >= r - 1 ? redR[2] : redR[1]) : cream[0], (x, y, l, r) => x >= r - 1 ? sage[2] : sage[1]);
+    drawBody(
+      c,
+      side,
+      u,
+      top((x, y, l, r) {
+        final m = (l + r + 1) ~/ 2;
+        if (y == torsoTop + 3 && (x - l) % 4 == 1) return butter[1]; // 깃 끝 방울
+        if (y <= torsoTop + 2 && (x + (y - torsoTop)).isEven) return redR[1]; // 톱니 깃
+        if (y == 61 || y == 62) return (x == m - 1 || x == m) && !side ? butter[1] : charcoal[1]; // 벨트
+        return x >= r - 2 ? sage[2] : sage[1];
+      }, ((x, y, l, r) => y >= 59 ? redR[1] : (x >= r - 1 ? sage[2] : sage[1]), 10)),
+    );
+    skirt(c, side, 6, 2, (x, y, l, r) => y == 69 ? (x.isEven ? redR[1] : sage[2]) : (x >= r - 1 ? sage[2] : sage[1]), withShoes: false);
+  },
+};
+
+/// 뿔 한 쌍 (측면은 하나). 줄기 밑이 머리띠에 닿게 둔다 (머리띠는 가장자리로 갈수록 낮다)
+void _antlers(Cel c, bool side, int u) {
+  const antler = ['a..a..', 'a..a.a', 'aa.aaa', '.aaa..', '..a...', '..a...', '..a...'];
+  final flipped = [for (final row in antler) row.split('').reversed.join()];
+  for (final (ox, oy, rows) in side ? [(27, 7, antler)] : [(17, 10, flipped), (42, 10, antler)]) {
+    c.stamp(pattern(ox, oy + u, rows, {'a': woodR[1]}));
+  }
+}
+
+/// 사슴 귀: 바깥으로 처진 잎 모양 (안쪽 분홍)
+void _ears(Cel c, bool side, int u, int oy) {
+  const ear = ['bb...', 'bppb.', '.bppb', '..bbb'];
+  final flipped = [for (final row in ear) row.split('').reversed.join()];
+  for (final (ox, rows) in side ? [(18, flipped)] : [(8, flipped), (51, ear)]) {
+    c.stamp(pattern(ox, oy + u, rows, {'b': woodR[1], 'p': pinkR[0]}));
+  }
+}
+
+/// 산타 모자 꼬리: 정면은 오른쪽으로, 측면은 뒤(왼쪽)로 늘어진다
+const _elfTail = [(30.0, 14.0), (36.0, 6.0), (43.0, 1.0), (50.0, 2.0)];
+const _santaTail = [(30.0, 15.0), (40.0, 8.0), (50.0, 10.0), (55.0, 18.0), (56.0, 25.0)];
+
+final xmasAccessories = <String, Draw>{
+  'santa_hat': (c, side, u, _) {
+    final tail = side ? mirror(_santaTail) : _santaTail;
+    final (tx, ty) = tail.last;
+    c.stamp(
+      area(
+        (x, y) => (y - u <= 24 && shell(x, y - u)) || brush(x, y - u, tail, 8, 2.2),
+        (x, y) => x >= 44 && !side ? redR[2] : (y - u < 14 && x < 34 ? redR[0] : redR[1]),
+      ),
+    );
+    c.stamp(
+      area((x, y) => sq(x, y - u, 32, 25.5, 21, 3.6, 2.2), (x, y) => (x * 3 + y * 2) % 7 == 0 ? cream[2] : ((x + y) % 5 == 0 ? cream[1] : cream[0])),
+      0xD6C2A8,
+    ); // 털 단
+    c.stamp(area((x, y) => sq(x, y - u, tx, ty + 3, 3.8, 3.8, 2), (x, y) => x > tx && y - u > ty + 3 ? cream[2] : cream[0]), 0xD6C2A8);
+  },
+  'band_antler': band((x, y) => woodR[2], (c, side, u) {
+    _antlers(c, side, u);
+    if (!side) c.stamp(pattern(29, 10 + u, const ['gg.gg', '.grg.', '..r..'], {'g': sage[1], 'r': redR[1]}), sage[2]);
+  }),
+  'pin_holly': (c, side, u, _) => side
+      ? null
+      : c.stamp(
+          pattern(40, 20 + u, const ['g.....g', 'gg...gg', '.gg.gg.', 'ggrhrgg', '..rrr..', '...r...'], {'g': sage[1], 'r': redR[1], 'h': redR[0]}),
+          sage[2],
+        ),
+  // 루돌프 변신 머리띠: 뿔·귀 머리띠에 빨간 코까지
+  'band_rudolph': band((x, y) => woodR[2], (c, side, u) {
+    _antlers(c, side, u);
+    _ears(c, side, u, 21);
+    c.put(pattern(side ? 45 : 30, 37 + u, const ['.rr.', 'rrhr', '.rr.'], {'r': redR[1], 'h': redR[0]})); // 코
+  }),
+  // 루돌프 비니: 갈색 니트에 뿔·귀, 꼭대기에 빨간 코 방울
+  'rudolph_beanie': (c, side, u, _) {
+    _antlers(c, side, u);
+    c.stamp(
+      area(
+        (x, y) => y - u <= 27 && (shell(x, y - u) || sq(x, y - u, 32, 30, 19.5, 17)),
+        (x, y) => y - u >= 23 ? (x % 3 == 1 ? beige[1] : beige[0]) : (x >= 46 ? woodR[2] : (x % 4 == 0 ? woodR[2] : woodR[1])),
+      ),
+    );
+    _ears(c, side, u, 19);
+    c.stamp(area((x, y) => sq(x, y - u, 32, 10, 3.5, 3.5, 2), (x, y) => x >= 33 && y - u >= 10 ? redR[2] : redR[1]));
+    c.put({(31, 9 + u): redR[0]});
+  },
+  // 요정 모자: 위로 뾰족하게 휜 초록 모자, 빨간 단, 끝에 금방울
+  'elf_hat': (c, side, u, _) {
+    final tail = side ? mirror(_elfTail) : _elfTail;
+    final (tx, ty) = tail.last;
+    c.stamp(
+      area(
+        (x, y) => (y - u <= 24 && shell(x, y - u)) || brush(x, y - u, tail, 8, 1.6),
+        (x, y) => x >= 44 && !side ? sage[2] : (y - u < 14 && x < 34 ? sage[0] : sage[1]),
+      ),
+    );
+    c.stamp(area((x, y) => sq(x, y - u, 32, 25.5, 20.5, 2.6, 2.2), (x, y) => x % 4 < 2 ? redR[1] : redR[2]));
+    c.stamp(area((x, y) => sq(x, y - u, tx + 1, ty + 3, 2.6, 2.6, 2), (x, y) => x > tx + 1 ? butter[2] : butter[1]), _goldDark);
+  },
+  // 털 귀마개: 빨간 띠와 하얀 털 귀덮개
+  'earmuff': (c, side, u, _) {
+    int fluff(int x, int y) => (x * 3 + y * 2) % 7 == 0 ? cream[2] : cream[0];
+    if (side) {
+      c.put(rect(29, 13 + u, 30, 31 + u, (_, _) => redR[1]));
+      c.stamp(area((x, y) => sq(x, y - u, 30, 36, 5, 6, 2), fluff), 0xD6C2A8);
+    } else {
+      c.put(
+        area(
+          (x, y) => y - u <= 30 && sq(x, y - u, 32, 32.5, 21, 19.5, 2.6) && !sq(x, y - u, 32, 32.5, 19, 17.5, 2.6),
+          (_, _) => redR[1],
+        ),
+      );
+      for (final cx in const [12.0, 52.0]) {
+        c.stamp(area((x, y) => sq(x, y - u, cx, 35, 4.5, 6, 2), fluff), 0xD6C2A8);
+      }
+    }
+  },
+  'ear_rudolph': earring(const ['a.a', 'bab', 'bbb', '.r.'], const {'a': 0xD49E6E, 'b': 0x8E6240, 'r': 0xB94A36}),
+  'ear_bell': earring(const ['r.r', '.r.', 'ggg', 'gwg', 'ggg', '.d.'], const {'r': 0xB94A36, 'g': _gold, 'w': 0xFBEFCB, 'd': _goldDark}),
+};
+
 /// 측면 왼쪽용 시트를 따로 그리는 액세서리 (manifest에서 mirror: false). 값 = 왼쪽을 볼 때의 그림(오른쪽 기준 좌표, 뒤집어 쓴다).
 final leftSheets = <String, Draw>{
   'starpin': (c, side, u, _) => star(c, side ? 34 : 42, 22 + u),
@@ -1075,6 +1381,11 @@ void main(List<String> args) {
       'outfits/outfit_${e.key}_idle.png': sheetOf((c, side, u, _) => drawBody(c, side, u, e.value)),
     for (final e in shopBottoms.entries) 'outfits/outfit_${e.key}_idle.png': sheetOf((c, side, u, _) => e.value(c, side, u)),
     for (final e in shopSets.entries) 'outfits/outfit_${e.key}_idle.png': sheetOf(e.value),
+    for (final e in xmasTops.entries)
+      'outfits/outfit_${e.key}_idle.png': sheetOf((c, side, u, _) => drawBody(c, side, u, e.value)),
+    for (final e in xmasSets.entries) 'outfits/outfit_${e.key}_idle.png': sheetOf(e.value),
+    for (final e in xmasBottoms.entries) 'outfits/outfit_${e.key}_idle.png': sheetOf((c, side, u, _) => e.value(c, side, u)),
+    for (final e in xmasAccessories.entries) 'accessories/acc_${e.key}_idle.png': sheetOf(e.value),
     for (final e in shopAccessories.entries) 'accessories/acc_${e.key}_idle.png': sheetOf(e.value),
     for (final e in {...accessories, ...moreAccessories}.entries) 'accessories/acc_${e.key}_idle.png': sheetOf(e.value),
     for (final e in leftSheets.entries) 'accessories/acc_${e.key}_idle_left.png': sheetOf(e.value, flipSide: true),
@@ -1115,6 +1426,21 @@ void preview(Map<String, img.Image> sheets, String path) {
     (10, 0, 0, 0, 1, 'hoodie', 'starpin', 0, 0, 0),
     (6, 0, 1, 0, 4, 'default', 'sunglasses_heart', 3, 0, 1),
     (3, 0, 0, 0, 0, 'default', 'ear_hoop', 7, 1, 5),
+    (0, 0, 0, 0, 1, 'santa', 'santa_hat', 0, 0, 0),
+    (8, 1, 1, 1, 0, 'xmas_dress', 'band_antler', 0, 0, 0),
+    (2, 0, 0, 0, 2, 'xmas_knit', 'pin_holly', 0, 0, 0),
+    (5, 3, 0, 2, 6, 'santa', 'ear_bell', 0, 0, 0),
+    (1, 0, 0, 0, 1, 'rudolph_hoodie', 'earmuff', 0, 0, 0),
+    (11, 0, 0, 1, 2, 'xmas_cardigan', null, 0, 0, 0),
+    (9, 0, 0, 0, 3, 'snow_puffer', 'earmuff', 0, 0, 0),
+    (4, 0, 0, 2, 0, 'tartan_skirt', null, 0, 0, 0),
+    (0, 0, 0, 0, 0, 'tartan_pants', null, 0, 0, 0),
+    (6, 0, 0, 0, 4, 'candy_pajama', null, 0, 0, 0),
+    (3, 0, 0, 0, 0, 'snowman', null, 0, 0, 0),
+    (8, 0, 0, 1, 2, 'elf', 'elf_hat', 0, 0, 0),
+    (0, 0, 0, 0, 1, 'reindeer', 'band_rudolph', 0, 0, 0),
+    (5, 0, 0, 2, 0, 'rudolph_hoodie', 'rudolph_beanie', 0, 0, 0),
+    (2, 0, 0, 0, 2, 'xmas_knit', 'ear_rudolph', 0, 0, 0),
   ];
   const cols = 13;
   final rowsN = (looks.length / cols).ceil();
@@ -1130,7 +1456,7 @@ void preview(Map<String, img.Image> sheets, String path) {
       s('face/mouth_${mo}_idle.png'),
       if (o == 'default') swap(s('bottoms/bottom_${bt}_idle.png'), PixelPalette.bottomSwap(i % 12)),
       o == 'default' ? swap(s(outfitPath(pt)), PixelPalette.outfitSwap(oc)) : s('outfits/outfit_${o}_idle.png'),
-      if (a != 'beanie') swap(s('hair/hair_${hs}_front_idle.png'), table),
+      if (!const ['beanie', 'santa_hat', 'elf_hat', 'rudolph_beanie'].contains(a)) swap(s('hair/hair_${hs}_front_idle.png'), table),
       if (a != null) s('accessories/acc_${a}_idle.png'),
     ];
     // 줄: 정면 0번, 측면 0번

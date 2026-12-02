@@ -91,6 +91,17 @@ const generatedSprites = <String>{
   'plant_heart',
   'plant_floral',
   'plant_hstripe',
+  'decor_xmas_tree',
+  'decor_gifts',
+  'decor_snowman',
+  'fireplace',
+  'bed_xmas',
+  'sofa_xmas',
+  'table_xmas',
+  'lamp_candle',
+  'plant_poinsettia',
+  'decor_reindeer',
+  'decor_sleigh',
   'rug_round',
   'rug_stripe',
   'rug_sage',
@@ -107,6 +118,8 @@ const generatedSprites = <String>{
   'rug_heart',
   'rug_floral',
   'rug_hstripe',
+  'rug_snow',
+  'rug_rudolph',
 };
 
 // 코드로 그린 픽셀 그림이 있는 벽 장식 (방 안에서만 쓴다. 목록에서는 정면 그림 그대로).
@@ -141,4 +154,9 @@ const generatedWallSprites = <String>{
   'window_heart',
   'window_floral',
   'window_hstripe',
+  'wreath_xmas',
+  'garland_xmas',
+  'stocking_xmas',
+  'window_snow',
+  'frame_rudolph',
 };

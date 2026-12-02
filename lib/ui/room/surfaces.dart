@@ -16,7 +16,7 @@ const _pink = 0xFBDDD8, _pinkLight = 0xFFEAE6, _grey = 0xD6C8C4, _greyLight = 0x
 
 // ───────── 벽지 ─────────
 
-enum WallPattern { plain, stripe, dot, panel, polka, gingham, wideStripe, diamond, heart, flower, hStripe }
+enum WallPattern { plain, stripe, dot, panel, polka, gingham, wideStripe, diamond, heart, flower, hStripe, snow, candy }
 
 /// 색을 고른 것('id~색')까지 받아 그 가구의 색 램프를 돌려준다 (원래 색이 정해진 것만).
 List<int>? _rampOf(String id) {
@@ -43,6 +43,8 @@ const wallStyles = <String, WallStyle>{
   'wall_night': WallStyle(0x4A6FA3, WallPattern.dot, 0xF2D27A),
   'wall_panel_wood': WallStyle(0xF6EBDD, WallPattern.panel, 0xD49E6E),
   'wall_panel_sage': WallStyle(0xFFF8EE, WallPattern.panel, 0xA9C4A3),
+  'wall_xmas': WallStyle(0xFFF8EE, WallPattern.candy, 0xD9694F),
+  'wall_snow': WallStyle(0x4A6FA3, WallPattern.snow, 0xFFF8EE),
 };
 
 /// 색을 골라 살 수 있는 무늬 벽지. 무늬만 정하고, 색은 그 벽지의 램프(밝은 바탕 + 한 단계 짙은 무늬)로 칠한다.
@@ -136,6 +138,43 @@ void drawWall(Canvas c, WallStyle s, Offset Function(double u, double z) at, {do
       for (var z = 12.0; z < h; z += 24) {
         quad(0, span, z, math.min(z + 12, h), col(s.accent));
       }
+    case WallPattern.candy:
+      // 빨간 굵은 줄 + 사이에 가는 초록 줄, 초록 줄 위에 금빛 점
+      for (var u = 0.19; u < span; u += 0.5) {
+        quad(u, u + 0.125, 0, h, col(s.accent));
+        quad(u + 0.31, u + 0.345, 0, h, col(0x8FAE8B));
+        for (var z = 12.0; z < h - 6; z += 24) {
+          quad(u + 0.3, u + 0.355, z, z + 3, col(0xE5B547));
+        }
+      }
+    case WallPattern.snow:
+      // 큰 눈송이(5×5)와 작은 눈 점, 아래에는 눈 쌓인 언덕과 전나무
+      final flake = Paint()..color = col(s.accent);
+      var row = 0;
+      for (var z = 40.0; z < h - 10; z += 30, row++) {
+        for (var u = row.isEven ? 0.2 : 0.55; u + 0.3 <= span; u += 0.7) {
+          _motif(c, _bigSnowRows, at(u, z + 7), at(u + 0.06, z + 7) - at(u, z + 7), const Offset(0, 3), flake);
+        }
+        for (var u = row.isEven ? 0.55 : 0.2; u < span; u += 0.7) {
+          quad(u, u + 0.05, z - 8, z - 6, col(s.accent));
+          quad(u + 0.18, u + 0.22, z + 6, z + 8, col(s.accent));
+        }
+      }
+      for (var u = 0.0; u < span; u += 0.0625) {
+        final top = 18 + 5 * math.sin(u * 2.1) + 3 * math.sin(u * 5.3);
+        quad(u, u + 0.0625, 0, top, col(0xFFF8EE));
+        quad(u, u + 0.0625, 0, top - 6, col(0xEADBC7)); // 언덕 그늘
+      }
+      for (var u = 0.35; u < span - 0.2; u += 1.1 + 0.3 * math.sin(u * 3)) {
+        final size = 1.0 + 0.3 * math.sin(u * 7).abs(), base = 14 + 5 * math.sin(u * 2.1);
+        for (final (k, (w0, z0, z1)) in [(0.2, 0.0, 16.0), (0.15, 10.0, 24.0), (0.1, 18.0, 32.0)].indexed) {
+          final w = w0 * size, b = base + z0 * size, t = base + z1 * size;
+          c.drawPath(Path()..addPolygon([at(u - w, b), at(u + w, b), at(u, t)], true), Paint()..color = col(0x6F8F6B));
+          // 가지 끝에 쌓인 눈
+          c.drawPath(Path()..addPolygon([at(u - w, b), at(u - w * 0.4, b), at(u - w * 0.7, b + 3)], true), Paint()..color = col(0xFFF8EE));
+          if (k == 2) quad(u - 0.025, u + 0.025, t, t + 3, col(0xF2D27A)); // 꼭대기 별
+        }
+      }
     case WallPattern.heart || WallPattern.flower:
       // 벽면 기울기를 따라 찍는다 (한 칸 = 벽 0.09칸 × 3px)
       final rows = s.pattern == WallPattern.heart ? _heartRows : _flowerRows;
@@ -151,6 +190,9 @@ void drawWall(Canvas c, WallStyle s, Offset Function(double u, double z) at, {do
 
 const _heartRows = [[0, 2], [0, 1, 2], [1]], _flowerRows = [[1], [0, 2], [1]];
 
+/// 5×5 눈송이
+const _bigSnowRows = [[0, 2, 4], [1, 2, 3], [0, 1, 2, 3, 4], [1, 2, 3], [0, 2, 4]];
+
 /// 3×3 칸짜리 작은 그림(하트·꽃잎 넷)을 [o]를 왼쪽 위로 찍는다. 한 칸은 가로 [u], 세로 [v].
 void _motif(Canvas c, List<List<int>> rows, Offset o, Offset u, Offset v, Paint paint) {
   for (final (r, cols) in rows.indexed) {
@@ -165,7 +207,7 @@ void _motif(Canvas c, List<List<int>> rows, Offset o, Offset u, Offset v, Paint 
 void _floorMotif(Canvas c, List<List<int>> rows, Offset center, Paint paint) => _motif(
   c,
   rows,
-  Offset(center.dx.roundToDouble() - 3, center.dy.roundToDouble() - 3),
+  Offset(center.dx.roundToDouble() - rows.length, center.dy.roundToDouble() - rows.length),
   const Offset(2, 0),
   const Offset(0, 2),
   paint,
@@ -173,7 +215,7 @@ void _floorMotif(Canvas c, List<List<int>> rows, Offset center, Paint paint) => 
 
 // ───────── 바닥 ─────────
 
-enum FloorPattern { plank, tile, plain, dot, gingham, stripe, heart, flower, stripeX }
+enum FloorPattern { plank, tile, plain, dot, gingham, stripe, heart, flower, stripeX, tartan }
 
 class FloorStyle {
   const FloorStyle(this.a, this.b, this.line, [this.pattern = FloorPattern.plank]);
@@ -190,6 +232,7 @@ const floorStyles = <String, FloorStyle>{
   'floor_tile_terra': FloorStyle(0xF8DCCB, 0xEDA77F, 0xE08A5B, FloorPattern.tile),
   'floor_carpet_pink': FloorStyle(_pink, _pinkLight, 0xE5B5AE, FloorPattern.plain),
   'floor_carpet_grey': FloorStyle(_grey, _greyLight, 0xB3A19D, FloorPattern.plain),
+  'floor_xmas': FloorStyle(0xF6EBDD, 0xEDA77F, 0xD9694F, FloorPattern.tartan),
 };
 
 /// 색을 골라 살 수 있는 무늬 장판. 색은 그 장판의 램프 (밝은 바탕, 무늬, 짙은 무늬·판 두께)로 칠한다.
@@ -222,6 +265,7 @@ void drawFloor(Canvas c, FloorStyle s, [int n = IsoGrid.size]) {
   final half = const [
     FloorPattern.tile,
     FloorPattern.gingham,
+    FloorPattern.tartan,
     FloorPattern.stripe,
     FloorPattern.stripeX,
   ].contains(s.pattern);
@@ -234,7 +278,7 @@ void drawFloor(Canvas c, FloorStyle s, [int n = IsoGrid.size]) {
         FloorPattern.stripe => j.isEven ? a : b,
         FloorPattern.stripeX => i.isEven ? a : b,
         // 띠 둘이 만나는 칸은 짙게, 하나만 지나는 칸은 무늬 색
-        FloorPattern.gingham => i.isOdd && j.isOdd ? (Paint()..color = _c(s.line)) : (i.isOdd || j.isOdd ? b : a),
+        FloorPattern.gingham || FloorPattern.tartan => i.isOdd && j.isOdd ? (Paint()..color = _c(s.line)) : (i.isOdd || j.isOdd ? b : a),
         _ => (i + j).isEven ? a : b,
       };
       c.drawPath(
@@ -266,6 +310,16 @@ void drawFloor(Canvas c, FloorStyle s, [int n = IsoGrid.size]) {
       }
     }
   }
+  // 타탄: 진한 띠 한가운데로 가는 초록 줄
+  if (s.pattern == FloorPattern.tartan) {
+    final thin = Paint()
+      ..color = _c(0x8FAE8B)
+      ..strokeWidth = 1;
+    for (var k = 0.75; k < n; k += 1) {
+      c.drawLine(IsoGrid.toCanvas(0, k), IsoGrid.toCanvas(n, k), thin);
+      c.drawLine(IsoGrid.toCanvas(k, 0), IsoGrid.toCanvas(k, n), thin);
+    }
+  }
   // 바닥 판 두께 (앞쪽 두 변)
   final l = IsoGrid.toCanvas(0, n), f = IsoGrid.toCanvas(n, n), r = IsoGrid.toCanvas(n, 0);
   Path slab(Offset p, Offset q) => Path()..addPolygon([p, q, q.translate(0, 8), p.translate(0, 8)], true);
@@ -275,7 +329,7 @@ void drawFloor(Canvas c, FloorStyle s, [int n = IsoGrid.size]) {
 
 // ───────── 러그 ─────────
 
-enum RugPattern { border, stripe, checker, dot, gingham, diamond, heart, flower, stripeU }
+enum RugPattern { border, stripe, checker, dot, gingham, diamond, heart, flower, stripeU, snow, reindeer }
 
 class RugStyle {
   const RugStyle(this.a, this.b, {this.round = false, this.pattern = RugPattern.border, this.c});
@@ -311,6 +365,8 @@ const rugStyles = <String, RugStyle>{
   'rug_heart': RugStyle(0xEDA77F, 0xFFF8EE, pattern: RugPattern.heart),
   'rug_floral': RugStyle(0xC9A3C9, 0xFFF8EE, round: true, pattern: RugPattern.flower),
   'rug_hstripe': RugStyle(0xFFF8EE, 0xBCD3E8, pattern: RugPattern.stripeU),
+  'rug_snow': RugStyle(0xB94A36, 0xFFF8EE, pattern: RugPattern.snow),
+  'rug_rudolph': RugStyle(0xB98559, 0xE8C9A0, round: true, pattern: RugPattern.reindeer),
 };
 
 RugStyle rugStyleOf(String id) => rugStyles[baseIdOf(id)] ?? RugStyle(_terra[0], _terra[1]);
@@ -342,6 +398,32 @@ void drawRug(Canvas c, RugStyle s, (int, int, int, int) f, {bool antiAlias = tru
   void cell(double u0, double v0, double u1, double v1) =>
       c.drawPath(Path()..addPolygon([at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)], true), b);
   switch (s.pattern) {
+    case RugPattern.reindeer:
+      // 루돌프 얼굴. 화면에서 똑바로 보이게 얼굴의 위쪽을 방의 안쪽 모서리(0,0)로 둔다.
+      // 얼굴 좌표 (fx 오른쪽, fy 아래, 반지름 1) → 격자 좌표
+      void disc(double fx, double fy, double r, int rgb) =>
+          c.drawPath(_disc(at, w / 2 + 0.62 * (fy + fx), d / 2 + 0.62 * (fy - fx), r), fill(rgb));
+      for (final sx in [-1.0, 1.0]) {
+        // 뿔: 바깥 위로 뻗은 줄기에 가지 셋 (러그 칸 안에 들어오게 |fx| - fy ≤ 1.4)
+        void line(double x0, double y0, double x1, double y1) {
+          for (var k = 0.0; k <= 1.0; k += 0.125) {
+            disc(sx * (x0 + (x1 - x0) * k), y0 + (y1 - y0) * k, 0.065, 0x6A4630);
+          }
+        }
+        line(0.3, -0.66, 0.55, -0.8);
+        line(0.38, -0.7, 0.28, -0.98);
+        line(0.5, -0.77, 0.46, -0.92);
+        line(0.55, -0.8, 0.68, -0.7);
+        disc(sx * 0.8, -0.36, 0.19, 0x8E6240); // 귀
+        disc(sx * 0.8, -0.36, 0.09, 0xF4B8C8);
+        disc(sx * 0.32, -0.18, 0.1, 0x3B2E28); // 눈과 반짝
+        disc(sx * 0.32 - 0.03, -0.22, 0.035, 0xFFF8EE);
+        disc(sx * 0.58, 0.28, 0.1, 0xEDA77F); // 볼
+      }
+      disc(0, 0.4, 0.42, s.b); // 주둥이
+      disc(0, 0.16, 0.2, 0xD9694F); // 빛나는 코
+      disc(-0.05, 0.1, 0.06, 0xF8DCCB);
+      c.drawPath(Path.combine(PathOperation.difference, outer, shape(0.12)), fill(0x8E6240)); // 테두리
     case RugPattern.border:
       c.drawPath(shape(0.3), b);
     case RugPattern.dot:
@@ -354,17 +436,38 @@ void drawRug(Canvas c, RugStyle s, (int, int, int, int) f, {bool antiAlias = tru
         }
       }
       c.restore();
-    case RugPattern.heart || RugPattern.flower:
+    case RugPattern.heart || RugPattern.flower || RugPattern.snow:
       c.save();
       c.clipPath(outer, doAntiAlias: antiAlias);
-      final rows = s.pattern == RugPattern.heart ? _heartRows : _flowerRows;
+      final rows = switch (s.pattern) {
+        RugPattern.heart => _heartRows,
+        RugPattern.snow => _bigSnowRows,
+        _ => _flowerRows,
+      };
       var row = 0;
-      for (var v = 0.35; v < d - 0.25; v += 0.45, row++) {
-        for (var u = row.isEven ? 0.35 : 0.575; u < w - 0.25; u += 0.45) {
+      // 눈송이는 크고(5×5) 테두리 안쪽에만 둔다
+      final snow = s.pattern == RugPattern.snow, step = snow ? 0.6 : 0.45, start = snow ? 0.5 : 0.35;
+      for (var v = start; v < d - start + 0.1; v += step, row++) {
+        for (var u = row.isEven ? start : start + step / 2; u < w - start + 0.1; u += step) {
           _floorMotif(c, rows, at(u, v), b);
         }
       }
       c.restore();
+      if (s.pattern == RugPattern.snow) {
+        // 두 줄 테두리와 그 사이 금빛 점
+        c.drawPath(Path.combine(PathOperation.difference, outer, shape(0.15)), b);
+        c.drawPath(Path.combine(PathOperation.difference, shape(0.2), shape(0.23)), b);
+        for (var k = 0.3; k < w - 0.2; k += 0.25) {
+          for (final (u, v) in [(k, 0.175), (k, d - 0.175)]) {
+            c.drawPath(_disc(at, u, v, 0.03), fill(0xF2D27A));
+          }
+        }
+        for (var k = 0.3; k < d - 0.2; k += 0.25) {
+          for (final (u, v) in [(0.175, k), (w - 0.175, k)]) {
+            c.drawPath(_disc(at, u, v, 0.03), fill(0xF2D27A));
+          }
+        }
+      }
     case RugPattern.stripeU:
       c.save();
       c.clipPath(outer, doAntiAlias: antiAlias);
