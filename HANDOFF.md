@@ -7,6 +7,21 @@
 
 ---
 
+## 0. 크리스마스 한정 (2026-12-01 작업, 미커밋 → 확인 후 커밋)
+
+- 한정템 42종 (방 21 · 미니미 21), 레벨 1~5. 목록은 `lib/data/catalog.dart` 의 `xmasItems`.
+- 기간은 `lib/data/season.dart` (12/10 00:00 ~ 1/10 23:59 한국 시간). 기간 밖엔 상점에서 숨기고 못 산다. 산 것은 남는다.
+- 상점·보관함 맨 앞 "크리스마스" 탭, 마감일 띠, 카드의 "한정" 표시.
+- 안내 팝업 (`lib/ui/xmas_notice.dart`): 기간 중 계정마다 한 번, 1/7부터 마감 알림 한 번.
+- 출석: 기간 중 루틴을 하나라도 체크한 날 20코인 (하루 한 번).
+- **서버 SQL 실행 필요:** `supabase/migrations/20261201000000_xmas_season.sql` (판매 기간 검사 + 출석 보상 함수). 앱 출시 전에 실행.
+- 날짜 흉내 (개발 빌드만): `flutter run --dart-define=FAKE_NOW=2026-12-10T09:00`
+- 에셋은 `dart run tool/draw_minimi.dart`, `flutter test tool/draw_furniture_test.dart` 가 코드로 그린다.
+
+- 사전 알림: 12/3~4 "7일 후면", 12/5~6 "5일 후면", 12/7~9 "3일 후면 크리스마스 상점이 열려요!" 팝업 (계정마다 한 번씩).
+
+---
+
 ## 1. 나의 루틴 공유 — 개발 끝, 출시 전
 
 기획: `PLAN_FRIEND_SHARE.md` (전체), `PLAN_FRIEND_SHARE_STEP1.md` (1단계 상세)

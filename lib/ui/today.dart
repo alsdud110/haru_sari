@@ -15,6 +15,7 @@ import 'settings.dart';
 import 'shell.dart';
 import 'routine_icon.dart';
 import 'widgets.dart';
+import 'xmas_notice.dart' show showXmasAttendance;
 
 export '../theme/tokens.dart' show keepWords; // 예전부터 이 파일에서 가져다 쓰던 곳을 위해
 
@@ -66,14 +67,20 @@ class _TodayScreenState extends State<TodayScreen> {
 
   void _after(DailyReward? r) {
     if (!mounted) return;
-    final badges = AppScope.read(context).takePendingBadges();
+    final s = AppScope.read(context);
+    final badges = s.takePendingBadges();
+    final xmas = s.takeXmasBonus();
+    // 하루 보상 → 크리스마스 출석 → 새 배지 차례로
+    Future<void> notes() async {
+      if (xmas && mounted) await showXmasAttendance(context);
+      if (mounted) showNewBadges(context, badges);
+    }
+
     if (r != null) {
       HapticFeedback.mediumImpact();
-      showRewardSheet(context, r).then((_) {
-        if (mounted) showNewBadges(context, badges);
-      });
+      showRewardSheet(context, r).then((_) => notes());
     } else {
-      showNewBadges(context, badges);
+      notes();
     }
   }
 
