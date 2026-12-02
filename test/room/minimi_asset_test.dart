@@ -19,7 +19,7 @@ void main() {
   };
 
   test('모든 미니미 시트: 256×192, 알파 0/255, 팔레트 색만', () {
-    expect(paths.length, 114);
+    expect(paths.length, 135);
     for (final p in paths) {
       final im = img.decodePng(File('assets/pixel/$p').readAsBytesSync())!;
       expect((im.width, im.height), (MinimiSheet.width, MinimiSheet.height), reason: p);
