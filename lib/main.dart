@@ -28,6 +28,9 @@ Future<void> main() async {
   final kakao = await KakaoInvites.init();
   // 개발 빌드: 카카오톡이 없는 기기에서도 카톡 공유 흐름을 그려서 볼 수 있게 (출시 빌드에는 없음)
   final FriendInvites? invites = kDebugMode ? DevKakaoInvites(kakao) : kakao;
+  // 개발 빌드: --dart-define=FAKE_NOW=2026-12-10T09:00 이면 그 시각부터 흐르는 것처럼 (크리스마스 기간 확인용. 출시 빌드에는 없음)
+  const fakeNow = String.fromEnvironment('FAKE_NOW');
+  final shift = kDebugMode && fakeNow.isNotEmpty ? DateTime.parse(fakeNow).difference(DateTime.now()) : null;
   runApp(
     HaruSariApp(
       kv: kv,
@@ -38,6 +41,7 @@ Future<void> main() async {
       remoteFor: SupabaseRemote.new,
       checkUpdate: () => fetchAppUpdate(kv),
       invites: invites,
+      clock: shift == null ? null : () => DateTime.now().add(shift),
     ),
   );
 }

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../app.dart';
 import '../../data/catalog.dart';
+import '../../data/season.dart';
 import '../../data/store.dart';
 import '../../room/palette.dart';
 import '../../room/registry.dart';
@@ -310,8 +311,10 @@ class _RoomViewState extends State<RoomView> {
 // ───────── 상점 ─────────
 
 class ShopScreen extends StatefulWidget {
-  const ShopScreen({super.key, this.initial = ShopCategory.all, this.minimi = false});
-  final ShopCategory initial;
+  const ShopScreen({super.key, this.initial, this.minimi = false});
+
+  /// 처음 고른 분류. null 이면 크리스마스 기간엔 크리스마스, 아니면 전체.
+  final ShopCategory? initial;
 
   /// true 면 미니미 상점(옷·액세서리), 아니면 가구 상점
   final bool minimi;
@@ -320,15 +323,19 @@ class ShopScreen extends StatefulWidget {
 }
 
 class _ShopScreenState extends State<ShopScreen> {
-  late ShopCategory _cat = widget.initial;
+  ShopCategory? _picked;
   bool _affordableOnly = false;
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final t = Theme.of(context).textTheme;
+    final xmas = XmasSeason.isOn(s.now);
+    // 기간이 끝나면 고른 크리스마스 탭도 전체로 돌린다
+    var cat = _picked ?? widget.initial ?? (xmas ? ShopCategory.xmas : ShopCategory.all);
+    if (cat == ShopCategory.xmas && !xmas) cat = ShopCategory.all;
     var items = shopCatalog
-        .where((i) => i.isFurniture != widget.minimi && (_cat == ShopCategory.all || i.category == _cat))
+        .where((i) => i.isFurniture != widget.minimi && inCategory(i, cat) && (xmas || !isXmasItem(i)))
         .toList()
       ..sort((a, b) => a.level != b.level ? a.level.compareTo(b.level) : a.price.compareTo(b.price));
     if (_affordableOnly) items = items.where((i) => s.canBuy(i) == BuyResult.ok).toList();
@@ -346,12 +353,12 @@ class _ShopScreenState extends State<ShopScreen> {
       body: Column(
         children: [
           _CategoryBar(
-            value: _cat,
+            value: cat,
             categories: [
               for (final c in ShopCategory.values)
-                if (c == ShopCategory.all || c.isMinimi == widget.minimi) c,
+                if (c == ShopCategory.all || (c == ShopCategory.xmas ? xmas : c.isMinimi == widget.minimi)) c,
             ],
-            onChanged: (c) => setState(() => _cat = c),
+            onChanged: (c) => setState(() => _picked = c),
             trailing: FilterChip(
               label: const Text('살 수 있는 것'),
               selected: _affordableOnly,
@@ -361,6 +368,7 @@ class _ShopScreenState extends State<ShopScreen> {
               side: const BorderSide(color: AppColors.line),
             ),
           ),
+          if (cat == ShopCategory.xmas) const _XmasBanner(),
           Expanded(
             child: items.isEmpty
                 ? const Center(
@@ -385,6 +393,34 @@ class _ShopScreenState extends State<ShopScreen> {
               child: Text('레벨이 오르면 새 아이템이 열려요', style: t.bodySmall),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 크리스마스 탭 위의 띠: 마감일과 출석 보상 안내.
+class _XmasBanner extends StatelessWidget {
+  const _XmasBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final now = AppScope.of(context).now;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.xs),
+      padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
+      decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(Radii.md)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '🎄 크리스마스 한정 · 1월 10일까지 (${XmasSeason.dDay(now)})',
+            style: t.titleSmall?.copyWith(color: AppColors.primaryInk),
+          ),
+          const SizedBox(height: 2),
+          Text('기간 동안 루틴을 하나라도 체크한 날엔 출석 보상 ${XmasSeason.bonusCoins}코인!', style: t.bodySmall),
         ],
       ),
     );
@@ -444,6 +480,7 @@ class _ShopCard extends StatelessWidget {
       BuyResult.alreadyOwned => ('보유 중', AppColors.sage),
       BuyResult.levelTooLow => ('Lv.${item.level}부터', AppColors.textMuted),
       BuyResult.notEnoughCoins => ('${item.price} 코인', AppColors.textMuted),
+      BuyResult.notForSale => ('판매 끝', AppColors.textMuted),
       BuyResult.ok || BuyResult.okStored => ('${item.price} 코인', AppColors.text),
     };
 
@@ -463,11 +500,16 @@ class _ShopCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Center(
-                    child: Opacity(
-                      opacity: locked ? 0.35 : 1,
-                      child: ItemThumb(item, size: 88, minimi: s.profile.minimi),
-                    ),
+                  child: Stack(
+                    children: [
+                      Center(
+                        child: Opacity(
+                          opacity: locked ? 0.35 : 1,
+                          child: ItemThumb(item, size: 88, minimi: s.profile.minimi),
+                        ),
+                      ),
+                      if (isXmasItem(item)) const Positioned(left: 0, top: 0, child: _LimitedTag()),
+                    ],
                   ),
                 ),
                 Text(item.name, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -494,6 +536,21 @@ class _ShopCard extends StatelessWidget {
   }
 }
 
+/// 한정 아이템 표시
+class _LimitedTag extends StatelessWidget {
+  const _LimitedTag();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+    decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(Radii.sm)),
+    child: Text(
+      '한정',
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(color: AppColors.primaryInk, fontWeight: FontWeight.w700),
+    ),
+  );
+}
+
 // ───────── 보관함 ─────────
 
 class StorageScreen extends StatefulWidget {
@@ -509,7 +566,7 @@ class _StorageScreenState extends State<StorageScreen> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final t = Theme.of(context).textTheme;
-    final items = s.storedItems.where((i) => _cat == ShopCategory.all || i.category == _cat).toList();
+    final items = s.storedItems.where((i) => inCategory(i, _cat)).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('보관함')),
       body: Column(
@@ -519,7 +576,14 @@ class _StorageScreenState extends State<StorageScreen> {
             padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.xs),
             child: Text('아직 방에 두지 않았거나 입지 않은 아이템이에요', style: t.bodyMedium?.copyWith(color: AppColors.textMuted)),
           ),
-          _CategoryBar(value: _cat, onChanged: (c) => setState(() => _cat = c)),
+          _CategoryBar(
+            value: _cat,
+            categories: [
+              for (final c in ShopCategory.values)
+                if (c != ShopCategory.xmas || XmasSeason.isOn(s.now) || s.storedItems.any(isXmasItem)) c,
+            ],
+            onChanged: (c) => setState(() => _cat = c),
+          ),
           Expanded(
             child: items.isEmpty
                 ? Center(
@@ -603,7 +667,11 @@ Future<void> showItemSheet(BuildContext context, ShopItem item) {
               );
       } else {
         rows.addAll([('가격', '${item.price} 코인'), ('보유 코인', '${p.coins}')]);
+        if (isXmasItem(item) && status != BuyResult.notForSale) rows.add(('판매', '1월 10일까지 (${XmasSeason.dDay(s.now)})'));
         switch (status) {
+          case BuyResult.notForSale:
+            hint = '크리스마스 한정 아이템이에요. 판매 기간(12월 10일~1월 10일)에만 살 수 있어요.';
+            action = const FilledButton(onPressed: null, child: Text('지금은 살 수 없어요'));
           case BuyResult.levelTooLow:
             hint = '레벨 ${item.level}이 되면 살 수 있어요. 지금은 레벨 ${p.level}이에요.';
             action = const FilledButton(onPressed: null, child: Text('아직 잠겨 있어요'));

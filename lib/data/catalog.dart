@@ -27,6 +27,8 @@ enum ItemKind { furniture, outfit, accessory }
 
 /// 상점·보관함에서 쓰는 분류.
 enum ShopCategory {
+  // 한정 아이템 모음 (가구·미니미 상점 모두 맨 앞 탭). 아이템의 분류로는 쓰지 않는다
+  xmas('크리스마스'),
   // 가구 분류는 RoomSlot과 이름이 같아야 한다 (ShopItem.category가 이름으로 찾는다)
   bed('침대'),
   desk('책상'),
@@ -424,7 +426,67 @@ final shopCatalog = <ShopItem>[
   _acc('acc_ear_heart', '하트 귀고리', ShopCategory.earring, 35, 6),
   _acc('acc_ear_star', '별 귀고리', ShopCategory.earring, 40, 7),
   _acc('acc_ear_drop', '물방울 귀고리', ShopCategory.earring, 45, 8),
+  ...xmasItems,
 ];
+
+/// 크리스마스 한정 (판매 기간은 season.dart 의 XmasSeason). 레벨은 값에 따라 1~5 — 레벨 5면 모두 살 수 있다.
+final xmasItems = <ShopItem>[
+  ShopItem(id: 'decor_xmas_tree', name: '반짝반짝 트리', kind: _f, slot: RoomSlot.decor, price: 120, level: 5, variant: 0),
+  ShopItem(id: 'decor_gifts', name: '선물 꾸러미', kind: _f, slot: RoomSlot.decor, price: 40, level: 1, variant: 0),
+  ShopItem(id: 'decor_snowman', name: '눈사람', kind: _f, slot: RoomSlot.decor, price: 60, level: 2, variant: 0),
+  ShopItem(id: 'fireplace', name: '벽난로', kind: _f, slot: RoomSlot.storage, price: 140, level: 5, variant: 0),
+  ShopItem(id: 'bed_xmas', name: '홀리데이 침대', kind: _f, slot: RoomSlot.bed, price: 100, level: 4, variant: 0),
+  ShopItem(id: 'sofa_xmas', name: '첫눈 소파', kind: _f, slot: RoomSlot.sofa, price: 110, level: 4, variant: 0),
+  ShopItem(id: 'table_xmas', name: '케이크 테이블', kind: _f, slot: RoomSlot.table, price: 50, level: 2, variant: 0),
+  ShopItem(id: 'lamp_candle', name: '캔들 장식', kind: _f, slot: RoomSlot.lamp, price: 40, level: 1, variant: 0),
+  ShopItem(id: 'plant_poinsettia', name: '포인세티아', kind: _f, slot: RoomSlot.plant, price: 35, level: 1, variant: 0),
+  ShopItem(id: 'rug_snow', name: '눈꽃 러그', kind: _f, slot: RoomSlot.rug, price: 50, level: 2, variant: 0),
+  ShopItem(id: 'wreath_xmas', name: '리스', kind: _f, slot: RoomSlot.wallDecor, price: 35, level: 1, variant: 0),
+  ShopItem(id: 'garland_xmas', name: '전구 가랜드', kind: _f, slot: RoomSlot.wallDecor, price: 45, level: 2, variant: 0),
+  ShopItem(id: 'stocking_xmas', name: '산타 양말', kind: _f, slot: RoomSlot.wallDecor, price: 30, level: 1, variant: 0),
+  ShopItem(id: 'window_snow', name: '눈 오는 창', kind: _f, slot: RoomSlot.window, price: 60, level: 2, variant: 0),
+  ShopItem(id: 'wall_xmas', name: '캔디케인 벽지', kind: _f, slot: RoomSlot.wallpaper, price: 70, level: 3, variant: 0),
+  ShopItem(id: 'wall_snow', name: '눈 오는 밤 벽지', kind: _f, slot: RoomSlot.wallpaper, price: 80, level: 3, variant: 0),
+  ShopItem(id: 'floor_xmas', name: '타탄 카펫', kind: _f, slot: RoomSlot.floor, price: 70, level: 3, variant: 0),
+  // 루돌프
+  ShopItem(id: 'decor_reindeer', name: '루돌프 인형', kind: _f, slot: RoomSlot.decor, price: 60, level: 2, variant: 0),
+  ShopItem(id: 'decor_sleigh', name: '산타 썰매', kind: _f, slot: RoomSlot.decor, price: 130, level: 5, variant: 0),
+  ShopItem(id: 'frame_rudolph', name: '루돌프 액자', kind: _f, slot: RoomSlot.wallDecor, price: 35, level: 1, variant: 0),
+  ShopItem(id: 'rug_rudolph', name: '루돌프 러그', kind: _f, slot: RoomSlot.rug, price: 55, level: 2, variant: 0),
+  _wear('outfit_santa', '산타 옷', ShopCategory.set, 90, 4),
+  _wear('outfit_xmas_dress', '홀리 원피스', ShopCategory.set, 80, 3),
+  _wear('outfit_xmas_knit', '눈꽃 니트', ShopCategory.top, 60, 2),
+  _acc('acc_santa_hat', '산타 모자', ShopCategory.hat, 50, 2),
+  _acc('acc_band_antler', '루돌프 머리띠', ShopCategory.headband, 50, 2),
+  _acc('acc_pin_holly', '호랑가시 머리핀', ShopCategory.pin, 25, 1),
+  _acc('acc_ear_bell', '방울 귀고리', ShopCategory.earring, 35, 1),
+  _wear('outfit_rudolph_hoodie', '루돌프 후드티', ShopCategory.top, 60, 2),
+  _wear('outfit_xmas_cardigan', '트리 가디건', ShopCategory.top, 55, 2),
+  _wear('outfit_snow_puffer', '눈꽃 패딩', ShopCategory.top, 75, 3),
+  _wear('outfit_tartan_skirt', '타탄 체크 스커트', ShopCategory.bottom, 45, 2),
+  _wear('outfit_tartan_pants', '타탄 체크 바지', ShopCategory.bottom, 45, 2),
+  _wear('outfit_candy_pajama', '캔디케인 잠옷', ShopCategory.set, 70, 3),
+  _wear('outfit_snowman', '눈사람 옷', ShopCategory.set, 85, 4),
+  _wear('outfit_elf', '요정 옷', ShopCategory.set, 85, 4),
+  _acc('acc_elf_hat', '요정 모자', ShopCategory.hat, 45, 2),
+  _acc('acc_earmuff', '털 귀마개', ShopCategory.headband, 45, 2),
+  _wear('outfit_reindeer', '루돌프 옷', ShopCategory.set, 85, 4),
+  _acc('acc_band_rudolph', '루돌프 변신 머리띠', ShopCategory.headband, 55, 2),
+  _acc('acc_rudolph_beanie', '루돌프 비니', ShopCategory.hat, 50, 2),
+  _acc('acc_ear_rudolph', '루돌프 귀고리', ShopCategory.earring, 35, 1),
+];
+
+final _xmasIds = {for (final i in xmasItems) i.id};
+
+/// 크리스마스 한정 아이템인지 (색을 고른 것도 원래 id로 본다)
+bool isXmasItem(ShopItem i) => _xmasIds.contains(baseIdOf(i.id));
+
+/// 상점·보관함 분류 탭에 이 아이템이 보이는지. 크리스마스 탭은 원래 분류와 상관없이 한정 아이템을 모은다.
+bool inCategory(ShopItem i, ShopCategory c) => switch (c) {
+  ShopCategory.all => true,
+  ShopCategory.xmas => isXmasItem(i),
+  _ => i.category == c,
+};
 
 ShopItem? itemById(String? id) {
   if (id == null) return null;
