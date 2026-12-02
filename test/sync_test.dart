@@ -139,6 +139,17 @@ class FakeServer implements Remote {
     return AdReply(ok: true, used: n + 1, wallet: wallet);
   }
 
+  /// 크리스마스 출석을 받은 날 (supabase/migrations/20261201000000_xmas_season.sql 와 같은 규칙: 하루 한 번)
+  final xmasDays = <String>{};
+
+  @override
+  Future<Wallet> xmasBonus(String day) async {
+    _net();
+    calls.add('xmas $day');
+    if (xmasDays.add(day)) coins += 20;
+    return wallet;
+  }
+
   // ───── 루틴 공유 (supabase/migrations/20261125000000_routine_shares.sql 와 같은 규칙) ─────
 
   /// 이 계정의 공유. null 이면 공유 안 함.
@@ -417,6 +428,20 @@ void main() {
     expect(a.s.grantAdReward(), isTrue);
     await settle(a.sync);
     expect(server.coins, 60);
+  });
+
+  test('크리스마스 출석: 루틴 체크 한 번에 서버에도 하루 한 번 20코인', () async {
+    final server = FakeServer();
+    final a = device(server);
+    await a.sync.start();
+    now = DateTime(2026, 12, 15, 9);
+    a.s.finishOnboarding(name: '민', minimi: const Minimi(), picked: [r('a'), r('b')]);
+    a.s.toggle('a');
+    a.s.toggle('b');
+    await settle(a.sync);
+    expect(server.calls.where((c) => c.startsWith('xmas')), ['xmas 2026-12-15']);
+    expect(server.xmasDays, {'2026-12-15'});
+    expect(a.s.profile.coins, server.coins);
   });
 
   test('광고 보상: 다른 기기에서 이미 다 봤으면 서버가 거절하고, 코인과 남은 횟수가 서버 값으로 돌아온다', () async {

@@ -340,7 +340,11 @@ class Profile {
     this.room,
     this.adDay,
     this.adCount = 0,
-  }) : itemColors = itemColors ?? {},
+    Set<String>? xmasDays,
+    Set<String>? notices,
+  }) : xmasDays = xmasDays ?? {},
+       notices = notices ?? {},
+       itemColors = itemColors ?? {},
        owned = owned ?? {},
        placed = placed ?? {},
        badges = badges ?? {},
@@ -390,6 +394,12 @@ class Profile {
   String? adDay;
   int adCount;
 
+  /// 크리스마스 출석 보상을 받은 날들(yyyy-MM-dd). 기간 중 하루 한 번 (season.dart).
+  Set<String> xmasDays;
+
+  /// 한 번 보여 준 안내 팝업 (계정마다 한 번. 예: 'xmas_open', 'xmas_last')
+  Set<String> notices;
+
   Map<String, dynamic> toJson() => {
     'name': name,
     'xp': xp,
@@ -410,6 +420,8 @@ class Profile {
     if (room != null) 'room': room!.toJson(),
     if (adDay != null) 'adDay': adDay,
     if (adDay != null) 'adCount': adCount,
+    if (xmasDays.isNotEmpty) 'xmasDays': (xmasDays.toList()..sort()),
+    if (notices.isNotEmpty) 'notices': (notices.toList()..sort()),
   };
 
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(
@@ -426,6 +438,8 @@ class Profile {
     itemColors: ((j['itemColors'] as Map?) ?? {}).map((k, v) => MapEntry(k as String, (v as num).toInt())),
     adDay: j['adDay'] as String?,
     adCount: j['adCount'] as int? ?? 0,
+    xmasDays: ((j['xmasDays'] as List?) ?? []).cast<String>().toSet(),
+    notices: ((j['notices'] as List?) ?? []).cast<String>().toSet(),
     owned: ((j['owned'] as List?) ?? []).cast<String>().toSet(),
     placed: ((j['placed'] as Map?) ?? {}).cast<String, String>(),
     badges: ((j['badges'] as Map?) ?? {}).cast<String, String>(),

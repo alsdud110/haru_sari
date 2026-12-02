@@ -91,6 +91,10 @@ abstract class Remote {
   /// 광고를 끝까지 본 보상. 하루 횟수를 넘으면 ok=false 로 지갑만 돌려준다.
   Future<AdReply> adReward(String day);
 
+  /// 크리스마스 출석 보상 (supabase/migrations/20261201000000_xmas_season.sql). 하루 한 번, 기간 밖이면 거절한다.
+  /// 이미 받았으면 지갑만 돌려준다.
+  Future<Wallet> xmasBonus(String day);
+
   /// 내 방이 방문 공개 상태인지.
   Future<bool> roomPublic();
 
@@ -207,6 +211,14 @@ class SyncEngine {
     _kick();
   }
 
+  void queueXmas(String day) {
+    _setPending([
+      ..._pending,
+      {'op': 'xmas', 'day': day},
+    ]);
+    _kick();
+  }
+
   void queueAd(String day) {
     _setPending([
       ..._pending,
@@ -281,6 +293,13 @@ class SyncEngine {
               _s.applyAdCount(op['day'] as String, r.used);
             } on RemoteRejected catch (e) {
               debugPrint('ad reward dropped: $e');
+            }
+          case 'xmas':
+            // 다른 기기에서 이미 받았거나 기간 밖이면 서버 지갑으로 맞춘다 (거절된 요청은 버린다).
+            try {
+              last = await _remote.xmasBonus(op['day'] as String);
+            } on RemoteRejected catch (e) {
+              debugPrint('xmas bonus dropped: $e');
             }
         }
         _setPending(_pending..removeAt(0));

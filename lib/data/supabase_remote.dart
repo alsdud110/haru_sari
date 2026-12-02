@@ -95,6 +95,16 @@ class SupabaseRemote implements Remote {
     }
   }
 
+  @override
+  Future<Wallet> xmasBonus(String day) async {
+    try {
+      final rows = await _c.rpc<List<dynamic>>('claim_xmas_bonus', params: {'p_day': day});
+      return Wallet.fromRow((rows.first as Map).cast<String, dynamic>());
+    } on PostgrestException catch (e) {
+      throw RemoteRejected(e.message);
+    }
+  }
+
   // supabase/migrations/20261115000000_room_shares.sql
 
   @override

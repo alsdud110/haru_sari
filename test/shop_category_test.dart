@@ -20,6 +20,18 @@ void main() {
     expect(ShopCategory.values.last, ShopCategory.all);
   });
 
+  test('크리스마스 탭: 가구 21종·미니미 21종이 모이고, 원래 분류 탭에도 그대로 있다', () {
+    final xmas = shopCatalog.where((i) => inCategory(i, ShopCategory.xmas)).toList();
+    expect(xmas.where((i) => i.isFurniture).length, 21);
+    expect(xmas.where((i) => !i.isFurniture).length, 21);
+    for (final i in xmas) {
+      expect(inCategory(i, i.category), isTrue, reason: i.id);
+      expect(i.category, isNot(ShopCategory.xmas), reason: i.id);
+    }
+    expect(inCategory(itemById('bed_single')!, ShopCategory.xmas), isFalse);
+    expect(ShopCategory.values.first, ShopCategory.xmas);
+  });
+
   test('원래 색이 정해진 가구: 색마다 id가 있고, 그림에 그 색이 실제로 쓰였다', () async {
     final manifest = PixelManifest.parse(File(PixelManifest.manifestPath).readAsStringSync());
     final items = shopCatalog.where((i) => i.accent != null).toList();

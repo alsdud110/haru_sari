@@ -10,6 +10,7 @@ import '../room/layout.dart';
 import '../room/manifest.dart';
 import '../room/occupancy.dart';
 import 'catalog.dart';
+import 'season.dart';
 import 'models.dart';
 import 'reminders.dart';
 import 'rewards.dart';
@@ -68,7 +69,7 @@ class PrefixedKeyValue implements KeyValue {
 String userPrefix(String uid) => 'u/$uid/';
 
 /// [okStored]: 샀지만 방에 빈 자리가 없어 보관함에 넣음 (buy의 결과로만 나온다)
-enum BuyResult { ok, okStored, alreadyOwned, levelTooLow, notEnoughCoins }
+enum BuyResult { ok, okStored, alreadyOwned, levelTooLow, notEnoughCoins, notForSale }
 
 /// 앱 전체 상태. 루틴·하루 기록·프로필(경험치/코인/방/옷/배지)을 저장한다.
 const _catalogItem = itemById;
@@ -426,6 +427,7 @@ class AppState extends ChangeNotifier {
     if (!log.scheduled.containsKey(id)) return null;
     if (!log.completed.remove(id)) log.completed.add(id);
     final reward = _maybeReward(log);
+    _maybeXmasBonus(log);
     _commit(resync: _hasAlarm([id])); // 한 루틴의 오늘 알림은 끈다
     return reward;
   }
@@ -435,6 +437,7 @@ class AppState extends ChangeNotifier {
     final log = todayLog;
     log.completed.addAll(ids.where(log.scheduled.containsKey));
     final reward = _maybeReward(log);
+    _maybeXmasBonus(log);
     _commit(resync: _hasAlarm(ids));
     return reward;
   }
@@ -499,6 +502,49 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  // ───────── 크리스마스 출석 ─────────
+
+  /// 방금 받은 크리스마스 출석 보상 (화면이 꺼내 보여주고 비운다)
+  bool _xmasBonusPending = false;
+
+  /// 기간 중 오늘 루틴을 하나라도 체크했으면 하루 한 번 코인을 준다. 체크를 풀어도 되돌리지 않는다.
+  void _maybeXmasBonus(DayLog log) {
+    if (log.completed.isEmpty || !XmasSeason.isOn(now) || profile.xmasDays.contains(todayKey)) return;
+    profile
+      ..xmasDays.add(todayKey)
+      ..coins += XmasSeason.bonusCoins;
+    _xmasBonusPending = true;
+    sync?.queueXmas(todayKey);
+  }
+
+  /// 지금 띄울 크리스마스 안내 ('xmas_soon7'·'xmas_soon5'·'xmas_soon3' 사전 알림, 'xmas_open' 시작 안내, 'xmas_last' 마감 알림). 이미 봤으면 null.
+  String? get xmasNotice {
+    if (!onboarded) return null;
+    final soon = XmasSeason.soonNotice(now);
+    if (soon != null) return profile.notices.contains(soon) ? null : soon;
+    if (!XmasSeason.isOn(now)) return null;
+    if (XmasSeason.isLastCall(now) && !profile.notices.contains('xmas_last')) return 'xmas_last';
+    if (!profile.notices.contains('xmas_open')) return 'xmas_open';
+    return null;
+  }
+
+  /// 안내를 봤다고 적는다. 마감 알림을 봤으면 시작 안내도 다시 띄우지 않는다.
+  void markNotice(String id) {
+    profile.notices.add(id);
+    if (id == 'xmas_last') profile.notices.add('xmas_open');
+    // 늦게 켜서 뒤의 사전 알림을 봤으면 앞의 것은 띄우지 않는다
+    if (id == 'xmas_soon3') profile.notices.addAll(['xmas_soon5', 'xmas_soon7']);
+    if (id == 'xmas_soon5') profile.notices.add('xmas_soon7');
+    _commit();
+  }
+
+  /// 방금 출석 보상을 받았으면 true 를 한 번 돌려준다.
+  bool takeXmasBonus() {
+    final got = _xmasBonusPending;
+    _xmasBonusPending = false;
+    return got;
+  }
+
   // ───────── 광고 보상 ─────────
 
   /// 오늘 광고 보상을 받은 횟수
@@ -534,6 +580,7 @@ class AppState extends ChangeNotifier {
 
   BuyResult canBuy(ShopItem item) {
     if (profile.owned.contains(item.id)) return BuyResult.alreadyOwned;
+    if (isXmasItem(item) && !XmasSeason.isOn(now)) return BuyResult.notForSale;
     if (profile.level < item.level) return BuyResult.levelTooLow;
     if (profile.coins < item.price) return BuyResult.notEnoughCoins;
     return BuyResult.ok;
