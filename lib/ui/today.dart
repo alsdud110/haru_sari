@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -13,6 +15,8 @@ import 'room/room_painter.dart';
 import 'routines.dart';
 import 'settings.dart';
 import 'text_motion.dart';
+import 'ambience.dart';
+import '../data/season.dart';
 import 'shell.dart';
 import 'routine_icon.dart';
 import 'widgets.dart';
@@ -95,125 +99,149 @@ class _TodayScreenState extends State<TodayScreen> {
     final pending = list.where((r) => !log.completed.contains(r.id)).toList();
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(Space.gutter, Space.lg, Space.gutter, 0),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Reveal(
-                      index: 0,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              DateFormat('M월 d일 EEEE', 'ko_KR').format(s.today),
-                              style: t.bodyMedium?.copyWith(color: AppColors.textMuted),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+      body: Stack(
+        children: [
+          // 시간대 하늘색과 크리스마스 기간의 눈은 맨 위에 깔리고, 글과 버튼은 그 위에 놓인다
+          Positioned(left: 0, right: 0, top: 0, child: SkyBackdrop(phase: DayPhase.of(s.now))),
+          if (XmasSeason.isOn(s.now)) const Positioned(left: 0, right: 0, top: 0, height: 340, child: SnowFall()),
+          SafeArea(
+            bottom: false,
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(Space.gutter, Space.lg, Space.gutter, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Reveal(
+                          index: 0,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  DateFormat('M월 d일 EEEE', 'ko_KR').format(s.today),
+                                  style: t.bodyMedium?.copyWith(color: AppColors.textMuted),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: Space.sm),
+                              const LevelChip(),
+                              const SizedBox(width: Space.sm),
+                              const CoinChip(),
+                            ],
                           ),
-                          const SizedBox(width: Space.sm),
-                          const LevelChip(),
-                          const SizedBox(width: Space.sm),
-                          const CoinChip(),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: Space.xs),
+                        Reveal(
+                          index: 1,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${s.profile.name.isEmpty ? '나' : s.profile.name}의 오늘',
+                                  style: t.headlineMedium,
+                                ),
+                              ),
+                              // 아래 달성률 링(104)과 가운데를 맞춘다
+                              SizedBox(
+                                width: 104,
+                                child: Center(
+                                  child: _Buddy(done: log.done, total: log.total),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: Space.md),
+                        Reveal(
+                          index: 2,
+                          child: _Summary(done: log.done, total: log.total, rewarded: log.rewarded),
+                        ),
+                        const SizedBox(height: Space.xl),
+                        if (list.isNotEmpty)
+                          Row(
+                            children: [
+                              Text(batching ? '완료한 것을 골라주세요' : '오늘의 루틴', style: t.titleMedium),
+                              const Spacer(),
+                              if (pending.length > 1 || batching)
+                                TextButton(
+                                  onPressed: () => setState(() => _batch = batching ? null : <String>{}),
+                                  child: Text(batching ? '취소' : '한 번에 기록하기'),
+                                ),
+                            ],
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: Space.xs),
-                    Reveal(
-                      index: 1,
-                      child: Text('${s.profile.name.isEmpty ? '나' : s.profile.name}의 오늘', style: t.headlineMedium),
-                    ),
-                    const SizedBox(height: Space.lg),
-                    Reveal(
-                      index: 2,
-                      child: _Summary(done: log.done, total: log.total, rewarded: log.rewarded),
-                    ),
-                    const SizedBox(height: Space.xl),
-                    if (list.isNotEmpty)
-                      Row(
-                        children: [
-                          Text(batching ? '완료한 것을 골라주세요' : '오늘의 루틴', style: t.titleMedium),
-                          const Spacer(),
-                          if (pending.length > 1 || batching)
-                            TextButton(
-                              onPressed: () => setState(() => _batch = batching ? null : <String>{}),
-                              child: Text(batching ? '취소' : '한 번에 기록하기'),
-                            ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            if (list.isEmpty)
-              SliverToBoxAdapter(
-                child: EmptyHint(
-                  emoji: s.routines.isEmpty ? '🌱' : '☕',
-                  title: s.routines.isEmpty ? '아직 기록할 루틴이 없어요' : '오늘은 쉬어가는 날이에요',
-                  body: s.routines.isEmpty ? '물 한 잔 마시기처럼 아주 작은 것부터 시작해봐요' : '오늘 요일에 정해둔 루틴이 없어요. 편하게 보내세요.',
-                  action: OutlinedButton(onPressed: () => addRoutineFlow(context), child: const Text('루틴 추가하기')),
-                ),
-              )
-            else
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(Space.gutter, Space.sm, Space.gutter, 0),
-                sliver: SliverList.separated(
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: Space.sm),
-                  itemBuilder: (context, i) {
-                    final r = list[i];
-                    final done = log.completed.contains(r.id);
-                    if (batching) {
-                      return _RoutineRow(
-                        routine: r,
-                        done: done,
-                        selectable: !done,
-                        selected: _batch!.contains(r.id),
-                        onTap: done
-                            ? null
-                            : () => setState(() {
-                                if (!_batch!.remove(r.id)) _batch!.add(r.id);
-                              }),
-                      );
-                    }
-                    return _RoutineRow(
-                      routine: r,
-                      done: done,
-                      onTap: () async {
-                        if (!done && s.isBeforeTime(r) && !await _confirmEarly([r])) return;
-                        HapticFeedback.selectionClick();
-                        _after(s.toggle(r.id));
-                      },
-                    );
-                  },
-                ),
-              ),
-            if (list.isNotEmpty && !batching)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(Space.gutter, Space.md, Space.gutter, 0),
-                sliver: SliverToBoxAdapter(
-                  child: OutlinedButton.icon(
-                    onPressed: () => addRoutineFlow(context),
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('루틴 추가하기'),
                   ),
                 ),
-              ),
-            if (!batching)
-              const SliverPadding(
-                padding: EdgeInsets.fromLTRB(Space.gutter, Space.xl, Space.gutter, 120),
-                sliver: SliverToBoxAdapter(child: _Shortcuts()),
-              )
-            else
-              const SliverToBoxAdapter(child: SizedBox(height: 120)),
-          ],
-        ),
+                if (list.isEmpty)
+                  SliverToBoxAdapter(
+                    child: EmptyHint(
+                      emoji: s.routines.isEmpty ? '🌱' : '☕',
+                      title: s.routines.isEmpty ? '아직 기록할 루틴이 없어요' : '오늘은 쉬어가는 날이에요',
+                      body: s.routines.isEmpty ? '물 한 잔 마시기처럼 아주 작은 것부터 시작해봐요' : '오늘 요일에 정해둔 루틴이 없어요. 편하게 보내세요.',
+                      action: OutlinedButton(onPressed: () => addRoutineFlow(context), child: const Text('루틴 추가하기')),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(Space.gutter, Space.sm, Space.gutter, 0),
+                    sliver: SliverList.separated(
+                      itemCount: list.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: Space.sm),
+                      itemBuilder: (context, i) {
+                        final r = list[i];
+                        final done = log.completed.contains(r.id);
+                        if (batching) {
+                          return _RoutineRow(
+                            routine: r,
+                            done: done,
+                            selectable: !done,
+                            selected: _batch!.contains(r.id),
+                            onTap: done
+                                ? null
+                                : () => setState(() {
+                                    if (!_batch!.remove(r.id)) _batch!.add(r.id);
+                                  }),
+                          );
+                        }
+                        return _RoutineRow(
+                          routine: r,
+                          done: done,
+                          onTap: () async {
+                            if (!done && s.isBeforeTime(r) && !await _confirmEarly([r])) return;
+                            done ? HapticFeedback.selectionClick() : HapticFeedback.lightImpact();
+                            _after(s.toggle(r.id));
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                if (list.isNotEmpty && !batching)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(Space.gutter, Space.md, Space.gutter, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: OutlinedButton.icon(
+                        onPressed: () => addRoutineFlow(context),
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('루틴 추가하기'),
+                      ),
+                    ),
+                  ),
+                if (!batching)
+                  const SliverPadding(
+                    padding: EdgeInsets.fromLTRB(Space.gutter, Space.xl, Space.gutter, 120),
+                    sliver: SliverToBoxAdapter(child: _Shortcuts()),
+                  )
+                else
+                  const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              ],
+            ),
+          ),
+        ],
       ),
       bottomSheet: batching
           ? SafeArea(
@@ -324,7 +352,7 @@ class _Summary extends StatelessWidget {
   }
 }
 
-class _RoutineRow extends StatelessWidget {
+class _RoutineRow extends StatefulWidget {
   const _RoutineRow({
     required this.routine,
     required this.done,
@@ -339,7 +367,16 @@ class _RoutineRow extends StatelessWidget {
   final bool selected;
 
   @override
+  State<_RoutineRow> createState() => _RoutineRowState();
+}
+
+class _RoutineRowState extends State<_RoutineRow> {
+  /// 누르고 있는 동안 카드가 살짝 눌린다
+  var _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final _RoutineRow(:routine, :done, :onTap, :selectable, :selected) = widget;
     final t = Theme.of(context).textTheme;
     final highlight = selectable ? selected : done;
     final sub = [formatMinute(routine.minuteOfDay), if (routine.memo.isNotEmpty) routine.memo].join(' · ');
@@ -348,60 +385,70 @@ class _RoutineRow extends StatelessWidget {
       checked: done || selected,
       label: '${routine.name}, $sub',
       excludeSemantics: true,
-      child: AnimatedContainer(
-        duration: Motion.normal,
-        curve: Motion.curve,
-        decoration: BoxDecoration(
-          // 마친 루틴은 종이 속으로 물러나고, 남은 것만 흰 쪽지로 떠 있다
-          color: done ? Colors.transparent : AppColors.surface,
-          borderRadius: BorderRadius.circular(Radii.md),
-          border: Border.all(color: selectable && selected ? AppColors.text : Colors.transparent, width: 1.5),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
+      child: AnimatedScale(
+        scale: _pressed ? 0.97 : 1,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        child: AnimatedContainer(
+          duration: Motion.normal,
+          curve: Motion.curve,
+          decoration: BoxDecoration(
+            // 마친 루틴은 종이 속으로 물러나고, 남은 것만 흰 쪽지로 떠 있다
+            color: done ? Colors.transparent : AppColors.surface,
             borderRadius: BorderRadius.circular(Radii.md),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
-              child: Row(
-                children: [
-                  RoutineIcon(routine.emoji),
-                  const SizedBox(width: Space.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        UnderlineDraw(
-                          on: done,
-                          child: Text(
-                            routine.name,
-                            style: t.titleMedium?.copyWith(color: done ? AppColors.textMuted : AppColors.text),
+            border: Border.all(color: selectable && selected ? AppColors.text : Colors.transparent, width: 1.5),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(Radii.md),
+              onTap: onTap,
+              onHighlightChanged: (v) => setState(() => _pressed = v),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
+                child: Row(
+                  children: [
+                    RoutineIcon(routine.emoji),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          UnderlineDraw(
+                            on: done,
+                            child: Text(
+                              routine.name,
+                              style: t.titleMedium?.copyWith(color: done ? AppColors.textMuted : AppColors.text),
+                            ),
                           ),
-                        ),
-                        Text(sub, style: t.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ],
+                          Text(sub, style: t.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ],
+                      ),
                     ),
-                  ),
-                  SpringPop(
-                    active: highlight,
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: highlight ? AppColors.sage : Colors.transparent,
-                        border: Border.all(
-                          color: highlight ? Colors.transparent : (done ? AppColors.sage : AppColors.line),
-                          width: 2,
+                    // 체크하면 동그라미에서 픽셀 별이 톡 터진다 (고르기 모드는 빼고)
+                    _Sparkle(
+                      active: done && !selectable,
+                      child: SpringPop(
+                        active: highlight,
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: highlight ? AppColors.sage : Colors.transparent,
+                            border: Border.all(
+                              color: highlight ? Colors.transparent : (done ? AppColors.sage : AppColors.line),
+                              width: 2,
+                            ),
+                          ),
+                          child: (highlight || done)
+                              ? Icon(Icons.check_rounded, size: 20, color: highlight ? AppColors.text : AppColors.sage)
+                              : null,
                         ),
                       ),
-                      child: (highlight || done)
-                          ? Icon(Icons.check_rounded, size: 20, color: highlight ? AppColors.text : AppColors.sage)
-                          : null,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -752,4 +799,201 @@ Future<void> showLevelUp(BuildContext context, DailyReward r) {
       );
     },
   );
+}
+
+/// 오늘 화면의 미니미. 루틴을 체크하면 폴짝 뛰며 하트를 띄우고,
+/// 아직 하나도 안 했으면 꾸벅꾸벅 졸고(zZ), 다 하면 웃으며 들썩인다.
+class _Buddy extends StatefulWidget {
+  const _Buddy({required this.done, required this.total});
+  final int done;
+  final int total;
+
+  @override
+  State<_Buddy> createState() => _BuddyState();
+}
+
+class _BuddyState extends State<_Buddy> with TickerProviderStateMixin {
+  late final _hop = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  // 졸기·들썩이기용 시계. 계속 돌지 않고 몇 번만 돈 뒤 쉰다 (상태가 바뀌면 다시)
+  late final _loop = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat(count: 3);
+
+  @override
+  void didUpdateWidget(_Buddy old) {
+    super.didUpdateWidget(old);
+    if (widget.done > old.done && !AppMotion.reduced(context)) _hop.forward(from: 0);
+    if (widget.done != old.done) _loop.repeat(count: 3);
+  }
+
+  @override
+  void dispose() {
+    _hop.dispose();
+    _loop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final sleepy = widget.total > 0 && widget.done == 0;
+    final allDone = widget.total > 0 && widget.done == widget.total;
+    final still = AppMotion.reduced(context);
+    return Semantics(
+      label: allDone
+          ? '미니미가 기뻐해요'
+          : sleepy
+          ? '미니미가 졸고 있어요'
+          : '미니미',
+      child: SizedBox(
+        width: 64,
+        height: 76,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_hop, _loop]),
+          builder: (context, _) {
+            final h = _hop.value, l = _loop.isAnimating ? _loop.value : 0.25;
+            // 폴짝: 위로 솟았다 내려온다 (처음 0.45 동안)
+            final jump = h < 0.45 ? math.sin(h / 0.45 * math.pi) * 12 : 0.0;
+            final bounce = allDone && !still ? (math.sin(l * 2 * math.pi * 2)).abs() * 3 : 0.0;
+            final nod = sleepy && !still ? math.sin(l * 2 * math.pi) * 0.05 : 0.0;
+            return Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.bottomCenter,
+              children: [
+                Transform.translate(
+                  offset: Offset(0, -jump - bounce),
+                  child: Transform.rotate(
+                    angle: nod,
+                    alignment: Alignment.bottomCenter,
+                    child: MinimiView(profile: s.profile, happy: allDone || (h > 0 && h < 1), width: 58),
+                  ),
+                ),
+                // 체크했을 때 하트가 떠올라 사라진다
+                if (h > 0 && h < 1)
+                  Positioned(
+                    top: 4 - 26 * h,
+                    right: 2,
+                    child: Opacity(
+                      opacity: (1 - h).clamp(0, 1),
+                      child: Transform.scale(scale: 0.6 + 0.6 * math.min(1, h * 3), child: const _PixelHeart()),
+                    ),
+                  ),
+                if (sleepy)
+                  for (var i = 0; i < 2; i++)
+                    () {
+                      // 쉬는 동안·'동작 줄이기'면 zZ 가 제자리에 떠 있다
+                      final p = _loop.isAnimating && !still ? (l + i * 0.5) % 1 : 0.5;
+                      return Positioned(
+                        top: 6 - 18 * p,
+                        right: -4 + 10 * p + i * 4,
+                        child: Opacity(
+                          opacity: math.sin(p * math.pi),
+                          child: Text(
+                            i == 0 ? 'z' : 'Z',
+                            style: TextStyle(
+                              fontSize: 13 + 4.0 * i,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primaryInk,
+                            ),
+                          ),
+                        ),
+                      );
+                    }(),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// 7×6 픽셀 하트
+class _PixelHeart extends StatelessWidget {
+  const _PixelHeart();
+  static const _rows = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: const Size(14, 12), painter: _HeartPainter());
+}
+
+class _HeartPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = AppColors.primary;
+    for (final (y, row) in _PixelHeart._rows.indexed) {
+      for (var x = 0; x < row.length; x++) {
+        if (row[x] == 'X') canvas.drawRect(Rect.fromLTWH(x * 2.0, y * 2.0, 2, 2), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HeartPainter old) => false;
+}
+
+/// [active]가 켜지는 순간 [child] 둘레로 픽셀 별 여섯 개가 터져 흩어진다. 처음 그릴 때는 터지지 않는다.
+class _Sparkle extends StatefulWidget {
+  const _Sparkle({required this.active, required this.child});
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_Sparkle> createState() => _SparkleState();
+}
+
+class _SparkleState extends State<_Sparkle> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+
+  @override
+  void didUpdateWidget(_Sparkle old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active && !AppMotion.reduced(context)) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    alignment: Alignment.center,
+    children: [
+      widget.child,
+      IgnorePointer(
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, _) => _c.isAnimating
+              ? CustomPaint(size: const Size(32, 32), painter: _SparklePainter(_c.value))
+              : const SizedBox(width: 32, height: 32),
+        ),
+      ),
+    ],
+  );
+}
+
+class _SparklePainter extends CustomPainter {
+  _SparklePainter(this.v);
+  final double v;
+  static const _colors = [AppColors.primary, AppColors.coin, AppColors.sage];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final ease = Curves.easeOutCubic.transform(v);
+    for (var i = 0; i < 6; i++) {
+      final a = i * math.pi / 3 - math.pi / 2;
+      final d = 14 + 14 * ease;
+      final p = c + Offset(math.cos(a), math.sin(a)) * d;
+      final s = (3 * (1 - v)).clamp(1.0, 3.0).roundToDouble();
+      final paint = Paint()..color = _colors[i % 3].withValues(alpha: 1 - v);
+      // 십자 모양 픽셀 별
+      canvas.drawRect(Rect.fromCenter(center: p, width: s * 3, height: s), paint);
+      canvas.drawRect(Rect.fromCenter(center: p, width: s, height: s * 3), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SparklePainter old) => old.v != v;
 }
