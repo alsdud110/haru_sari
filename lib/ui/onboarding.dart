@@ -10,6 +10,7 @@ import '../data/models.dart';
 import '../room/registry.dart';
 import '../theme/tokens.dart';
 import 'motion.dart';
+import 'text_motion.dart';
 import 'room/room_painter.dart';
 import 'routines.dart';
 import 'routine_icon.dart';
@@ -165,7 +166,7 @@ class _StepScaffold extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final scrolling = [
       const SizedBox(height: Space.xl),
-      Reveal(index: 0, child: Text(title, style: t.headlineMedium)),
+      Typewriter(title, style: t.headlineMedium, delay: Duration.zero),
       const SizedBox(height: Space.sm),
       Reveal(
         index: 1,

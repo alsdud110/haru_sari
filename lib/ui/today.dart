@@ -12,6 +12,7 @@ import 'records.dart';
 import 'room/room_painter.dart';
 import 'routines.dart';
 import 'settings.dart';
+import 'text_motion.dart';
 import 'shell.dart';
 import 'routine_icon.dart';
 import 'widgets.dart';
@@ -260,15 +261,17 @@ class _Summary extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AnimatedSwitcher(
-                    duration: Motion.normal,
+                  // 지금 상황에 맞는 문장 몇 개를 번갈아 보여 준다 (오늘의 문장이 먼저)
+                  WordRotator(
+                    lines: total == 0
+                        ? const ['오늘은 기록할 루틴이 없어요']
+                        : {for (var k = 0; k < 3; k++) gentleLine(done, total, day: dayNumber(s.today) + k)}.toList(),
                     // 한 문장이 한 줄에 안 들어가는 좁은 화면에서는 줄을 더 나누지 않고 글자를 줄인다.
-                    child: FittedBox(
-                      key: ValueKey('$done/$total'),
+                    builder: (line) => FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        total == 0 ? '오늘은 기록할 루틴이 없어요' : gentleLine(done, total, day: dayNumber(s.today)),
+                        line,
                         style: t.titleLarge?.copyWith(fontWeight: FontWeight.w400).cheer,
                         softWrap: false,
                       ),
@@ -369,9 +372,12 @@ class _RoutineRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          routine.name,
-                          style: t.titleMedium?.copyWith(color: done ? AppColors.textMuted : AppColors.text),
+                        UnderlineDraw(
+                          on: done,
+                          child: Text(
+                            routine.name,
+                            style: t.titleMedium?.copyWith(color: done ? AppColors.textMuted : AppColors.text),
+                          ),
                         ),
                         Text(sub, style: t.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                       ],
@@ -520,7 +526,7 @@ class EncouragementScreen extends StatelessWidget {
               const SizedBox(height: Space.xl),
               Reveal(
                 index: 1,
-                child: Text(keepWords(title), style: t.headlineMedium?.cheer, textAlign: TextAlign.center),
+                child: Typewriter(title, style: t.headlineMedium?.cheer, textAlign: TextAlign.center),
               ),
               const SizedBox(height: Space.md),
               Reveal(
@@ -591,16 +597,20 @@ Future<void> showRewardSheet(BuildContext context, DailyReward r) async {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    StatChip(
+                    StatChip.count(
                       icon: Icons.eco_rounded,
-                      label: '+${r.xp} XP',
+                      count: r.xp,
+                      from: 0,
+                      format: (n) => '+$n XP',
                       color: AppColors.sage,
                       bg: AppColors.sageSoft,
                     ),
                     const SizedBox(width: Space.sm),
-                    StatChip(
+                    StatChip.count(
                       icon: Icons.circle,
-                      label: '+${r.coins} 코인',
+                      count: r.coins,
+                      from: 0,
+                      format: (n) => '+$n 코인',
                       color: AppColors.coin,
                       bg: AppColors.coinSoft,
                     ),
@@ -658,7 +668,7 @@ Future<void> showLevelUp(BuildContext context, DailyReward r) {
                   const SizedBox(height: Space.sm),
                   Reveal(
                     index: 0,
-                    child: Text('레벨 업!', style: t.titleLarge?.copyWith(color: AppColors.primaryInk).cheer),
+                    child: SplitLetters('레벨 업!', style: t.titleLarge?.copyWith(color: AppColors.primaryInk).cheer),
                   ),
                   PopIn(
                     delay: const Duration(milliseconds: 200),
@@ -672,9 +682,11 @@ Future<void> showLevelUp(BuildContext context, DailyReward r) {
                   const SizedBox(height: Space.lg),
                   Reveal(
                     index: 3,
-                    child: StatChip(
+                    child: StatChip.count(
                       icon: Icons.circle,
-                      label: '보너스 +${RewardRules.levelUpCoins * r.levelsGained} 코인',
+                      count: RewardRules.levelUpCoins * r.levelsGained,
+                      from: 0,
+                      format: (n) => '보너스 +$n 코인',
                       color: AppColors.coin,
                       bg: AppColors.coinSoft,
                     ),
@@ -689,21 +701,24 @@ Future<void> showLevelUp(BuildContext context, DailyReward r) {
                       runSpacing: Space.sm,
                       children: [
                         // 다 보여 주면 창이 가득 차서 세 개만 맛보기로. 나머지는 상점에서 본다
-                        for (final i in unlocked.take(3))
-                          SizedBox(
-                            width: 76,
-                            child: Column(
-                              children: [
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surface,
-                                    borderRadius: BorderRadius.circular(Radii.md),
+                        for (final (n, i) in unlocked.take(3).indexed)
+                          BlurReveal(
+                            delay: Duration(milliseconds: 500 + 180 * n),
+                            child: SizedBox(
+                              width: 76,
+                              child: Column(
+                                children: [
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surface,
+                                      borderRadius: BorderRadius.circular(Radii.md),
+                                    ),
+                                    child: ItemThumb(i, size: 64, minimi: s.profile.minimi),
                                   ),
-                                  child: ItemThumb(i, size: 64, minimi: s.profile.minimi),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(i.name, style: t.bodySmall, textAlign: TextAlign.center, maxLines: 2),
-                              ],
+                                  const SizedBox(height: 4),
+                                  Text(i.name, style: t.bodySmall, textAlign: TextAlign.center, maxLines: 2),
+                                ],
+                              ),
                             ),
                           ),
                       ],

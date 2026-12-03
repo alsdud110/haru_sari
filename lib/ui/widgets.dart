@@ -6,6 +6,7 @@ import '../app.dart';
 import '../data/rewards.dart';
 import '../theme/tokens.dart';
 import 'routine_icon.dart';
+import 'text_motion.dart';
 
 /// 흰 바탕의 기본 면. 테두리 없이 종이 위에 놓인 쪽지처럼 보이게 한다.
 class Panel extends StatelessWidget {
@@ -18,9 +19,7 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: color ?? AppColors.surface,
     clipBehavior: Clip.antiAlias,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(Radii.lg),
-    ),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
     child: Padding(padding: padding, child: child),
   );
 }
@@ -87,25 +86,44 @@ class _RingPainter extends CustomPainter {
 
 /// 레벨 / 코인 작은 칩.
 class StatChip extends StatelessWidget {
-  const StatChip({super.key, required this.icon, required this.label, required this.color, required this.bg});
+  const StatChip({super.key, required this.icon, required this.label, required this.color, required this.bg})
+    : count = null,
+      from = null,
+      format = null;
+
+  /// 숫자가 [from]에서 [count]까지 올라가는 칩 ([from]이 없으면 값이 바뀔 때만 센다).
+  const StatChip.count({
+    super.key,
+    required this.icon,
+    required int this.count,
+    this.from,
+    required String Function(int) this.format,
+    required this.color,
+    required this.bg,
+  }) : label = '';
   final IconData icon;
   final String label;
   final Color color;
   final Color bg;
+  final int? count;
+  final int? from;
+  final String Function(int)? format;
 
   @override
   Widget build(BuildContext context) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 16, color: color),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.text),
-        ),
-      ],
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 16, color: color),
+      const SizedBox(width: 4),
+      if (count case final n?)
+        CountUp(value: n, from: from, format: format!, style: _style)
+      else
+        Text(label, style: _style),
+    ],
   );
 }
+
+const _style = TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.text);
 
 class LevelChip extends StatelessWidget {
   const LevelChip({super.key});
@@ -121,7 +139,13 @@ class CoinChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return StatChip(icon: Icons.circle, label: '${s.profile.coins}', color: AppColors.coin, bg: AppColors.coinSoft);
+    return StatChip.count(
+      icon: Icons.circle,
+      count: s.profile.coins,
+      format: (n) => '$n',
+      color: AppColors.coin,
+      bg: AppColors.coinSoft,
+    );
   }
 }
 
