@@ -9,6 +9,7 @@ import '../data/models.dart' show dateKey;
 import '../data/season.dart';
 import '../theme/tokens.dart';
 import 'motion.dart';
+import 'text_motion.dart';
 import 'room/room_painter.dart' show ItemThumb, MinimiView;
 import 'widgets.dart' show StatChip;
 import 'room/room_screen.dart' show ShopScreen;
@@ -58,10 +59,7 @@ class _XmasNoticeState extends State<XmasNotice> {
         final t = Theme.of(ctx).textTheme;
         return AlertDialog(
           backgroundColor: AppColors.surface,
-          title: Text(
-            lastCall ? '⏰ 크리스마스 한정 판매가\n곧 끝나요!' : '🎄 크리스마스 한정 상품이\n들어왔어요!',
-            style: t.titleLarge,
-          ),
+          title: Text(lastCall ? '⏰ 크리스마스 한정 판매가\n곧 끝나요!' : '🎄 크리스마스 한정 상품이\n들어왔어요!', style: t.titleLarge),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -69,20 +67,24 @@ class _XmasNoticeState extends State<XmasNotice> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (final id in ['decor_xmas_tree', 'outfit_santa', 'fireplace'])
-                    ItemThumb(itemById(id)!, size: 72, minimi: s.profile.minimi),
+                  for (final (n, id) in ['decor_xmas_tree', 'outfit_santa', 'fireplace'].indexed)
+                    BlurReveal(
+                      delay: Duration(milliseconds: 120 * n),
+                      child: ItemThumb(itemById(id)!, size: 72, minimi: s.profile.minimi),
+                    ),
                 ],
               ),
               const SizedBox(height: Space.md),
               if (lastCall)
-                Text(
+                MarkerText(
                   '1월 10일이 지나면 상점에서 사라져요 (${XmasSeason.dDay(s.now)})!\n'
                   '갖고 싶던 아이템이 있다면\n지금 데려가세요!',
+                  marks: [XmasSeason.dDay(s.now)],
                 )
               else ...[
                 Text('트리, 벽난로, 산타 옷까지!\n${xmasItems.length}가지 크리스마스 아이템을 만나 보세요 ✨'),
                 const SizedBox(height: Space.xs),
-                const Text('1월 10일까지만 살 수 있고,\n그 뒤엔 상점에서 사라져요!'),
+                const MarkerText('1월 10일까지만 살 수 있고,\n그 뒤엔 상점에서 사라져요!', marks: ['1월 10일까지만']),
                 const SizedBox(height: Space.xs),
                 const Text('루틴을 꾸준히 해서\n레벨을 올리고 코인을 모아 보세요!'),
               ],
@@ -130,9 +132,13 @@ class _XmasNoticeState extends State<XmasNotice> {
                 ],
               ),
               const SizedBox(height: Space.md),
-              Text('12월 10일부터 1월 10일까지\n크리스마스 한정 아이템 ${xmasItems.length}가지가 찾아와요!'),
+              MarkerText('12월 10일부터 1월 10일까지\n크리스마스 한정 아이템 ${xmasItems.length}가지가 찾아와요!', marks: const ['12월 10일']),
               const SizedBox(height: Space.xs),
-              const Text('레벨 5만 되면 전부 살 수 있어요!\n지금부터 루틴 챙기면서\n레벨이랑 코인을 미리 모아 둬요 💪'),
+              const MarkerText(
+                '레벨 5만 되면 전부 살 수 있어요!\n지금부터 루틴 챙기면서\n레벨이랑 코인을 미리 모아 둬요 💪',
+                marks: ['레벨 5'],
+                delay: Duration(milliseconds: 650),
+              ),
               const SizedBox(height: Space.sm),
               Text(
                 '🎁 기간 동안 루틴을 하나라도 체크하면\n매일 출석 보상 ${XmasSeason.bonusCoins}코인!',
@@ -166,7 +172,9 @@ Future<void> showXmasAttendance(BuildContext context) {
   final s = AppScope.read(context);
   final days = s.profile.xmasDays;
   // 기간의 날들 (12/10 ~ 1/10)
-  final all = [for (var d = DateTime(2026, 12, 10); !d.isAfter(DateTime(2027, 1, 10)); d = d.add(const Duration(days: 1))) d];
+  final all = [
+    for (var d = DateTime(2026, 12, 10); !d.isAfter(DateTime(2027, 1, 10)); d = d.add(const Duration(days: 1))) d,
+  ];
   HapticFeedback.mediumImpact();
   return showAppDialog<void>(
     context,
@@ -190,7 +198,7 @@ Future<void> showXmasAttendance(BuildContext context) {
                 ],
               ),
               const SizedBox(height: Space.md),
-              Text('🎄 크리스마스 출석 완료!', style: t.titleLarge, textAlign: TextAlign.center),
+              SplitLetters('🎄 크리스마스 출석 완료!', style: t.titleLarge),
               const SizedBox(height: Space.xs),
               Text(
                 '오늘도 하루를 챙겼어요!\n${days.length}일째 출석이에요 🎉',
@@ -198,7 +206,14 @@ Future<void> showXmasAttendance(BuildContext context) {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: Space.md),
-              const StatChip(icon: Icons.circle, label: '+${XmasSeason.bonusCoins} 코인', color: AppColors.coin, bg: AppColors.coinSoft),
+              StatChip.count(
+                icon: Icons.circle,
+                count: XmasSeason.bonusCoins,
+                from: 0,
+                format: (n) => '+$n 코인',
+                color: AppColors.coin,
+                bg: AppColors.coinSoft,
+              ),
               const SizedBox(height: Space.lg),
               // 출석 도장: 기간의 날마다 한 칸, 출석한 날은 채운다
               Wrap(
@@ -232,7 +247,8 @@ Future<void> showXmasAttendance(BuildContext context) {
               FilledButton(
                 onPressed: () {
                   Navigator.pop(ctx);
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShopScreen(initial: ShopCategory.xmas)));
+                  Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const ShopScreen(initial: ShopCategory.xmas)));
                 },
                 child: const Text('한정 상점 구경하기'),
               ),
