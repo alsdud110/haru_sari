@@ -66,27 +66,62 @@ class Occupancy {
     return const PlaceCheck(PlaceStatus.ok);
   }
 
-  /// 방 가운데(4,4)에서 가까운 순으로 R0, R1을 차례로 시도한다.
+  /// 빈 자리 찾기. 러그는 방 가운데(4,4)에서 가까운 칸부터.
+  /// 가구는 실제 방처럼 뒤쪽 두 벽에 등을 대고 놓아 가운데를 미니미가 다닐 길로 남긴다:
+  /// R0(앞면 왼쪽 아래)은 오른쪽 벽(y=0)에, R1(앞면 오른쪽 아래)은 왼쪽 벽(x=0)에 붙인다.
+  /// 벽에서 가까운 줄부터, 같은 줄이면 안쪽 구석부터 두 벽을 번갈아 채우고, 가구끼리는 한 칸씩 띄운다.
   FloorPos? findFloorSpot(RoomLayout l, String id, {FloorPos? prefer}) {
     if (prefer != null && canPlaceFloor(l, id, prefer).ok) return prefer;
     final art = manifest[id];
     if (art == null || !art.isFloor) return null;
-    final cells = [
-      for (var y = 0; y < IsoGrid.size; y++)
-        for (var x = 0; x < IsoGrid.size; x++) (x, y),
-    ]..sort((a, b) {
-        final da = (a.$1 - 4).abs() + (a.$2 - 4).abs(), db = (b.$1 - 4).abs() + (b.$2 - 4).abs();
-        if (da != db) return da.compareTo(db);
-        if (a.$2 != b.$2) return a.$2.compareTo(b.$2);
-        return a.$1.compareTo(b.$1);
-      });
-    for (final r in [Rot.r0, Rot.r1]) {
-      for (final (x, y) in cells) {
-        final p = FloorPos(x, y, r);
-        if (canPlaceFloor(l, id, p).ok) return p;
+    const n = IsoGrid.size;
+    final List<FloorPos> spots;
+    if (art.layer == ArtLayer.floorDecor) {
+      final cells = [
+        for (var y = 0; y < n; y++)
+          for (var x = 0; x < n; x++) (x, y),
+      ]..sort((a, b) {
+          final da = (a.$1 - 4).abs() + (a.$2 - 4).abs(), db = (b.$1 - 4).abs() + (b.$2 - 4).abs();
+          if (da != db) return da.compareTo(db);
+          if (a.$2 != b.$2) return a.$2.compareTo(b.$2);
+          return a.$1.compareTo(b.$1);
+        });
+      spots = [
+        for (final r in [Rot.r0, Rot.r1])
+          for (final (x, y) in cells) FloorPos(x, y, r),
+      ];
+    } else {
+      // (벽에서 떨어진 줄, 벽을 따라 구석에서부터, 자리)
+      final keyed = [
+        for (var off = 0; off < n; off++)
+          for (var along = 0; along < n; along++) ...[
+            (off, along, FloorPos(along, off, Rot.r0)),
+            (off, along, FloorPos(off, along, Rot.r1)),
+          ],
+      ]..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+      spots = [for (final k in keyed) k.$3];
+    }
+    // 가구끼리 한 칸씩 띄울 수 있는 자리부터, 없으면 붙여서라도
+    if (art.layer == ArtLayer.object) {
+      for (final p in spots) {
+        if (canPlaceFloor(l, id, p).ok && _roomy(l, id, p)) return p;
       }
     }
+    for (final p in spots) {
+      if (canPlaceFloor(l, id, p).ok) return p;
+    }
     return null;
+  }
+
+  /// [p]를 한 칸 넓힌 둘레에 다른 가구가 없는지
+  bool _roomy(RoomLayout l, String id, FloorPos p) {
+    final (x, y, w, d) = rectOf(id, p);
+    final around = (x - 1, y - 1, w + 2, d + 2);
+    for (final e in l.floor.entries) {
+      if (e.key == id || manifest[e.key]?.layer != ArtLayer.object) continue;
+      if (_overlap(around, rectOf(e.key, e.value))) return false;
+    }
+    return true;
   }
 
   WallPos? findWallSpot(RoomLayout l, String id, {WallPos? prefer}) {

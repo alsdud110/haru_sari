@@ -475,6 +475,8 @@ void main() {
       s.buy(itemById('bed_single')!);
       s.buy(itemById('chair_wood')!);
       final bed = s.room.floor['bed_single']!;
+      // 새 가구는 벽에 붙으니, 침대가 돌 자리를 비우려고 의자를 가운데로 옮긴다
+      expect(s.moveFloor('chair_wood', const FloorPos(4, 4)).ok, isTrue);
       expect(s.moveFloor('bed_single', const FloorPos(0, 0)).ok, isTrue);
       expect(s.rotateFloor('bed_single').ok, isTrue);
       expect(s.room.floor['bed_single']!.r, Rot.r1);

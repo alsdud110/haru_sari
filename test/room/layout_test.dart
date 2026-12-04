@@ -110,9 +110,19 @@ void main() {
   });
 
   group('빈 자리 찾기', () {
-    test('가운데에서 가까운 빈 자리', () {
-      final p = occ.findFloorSpot(RoomLayout(), 'chair_wood');
-      expect(p, const FloorPos(4, 4));
+    test('가구는 뒤쪽 벽에 등을 대고, 두 벽을 번갈아 구석부터 채운다', () {
+      final l = RoomLayout();
+      final first = occ.findFloorSpot(l, 'chair_wood')!;
+      expect(first, const FloorPos(0, 0)); // 안쪽 구석, 오른쪽 벽을 등진다
+      l.floor['chair_wood'] = first;
+      final second = occ.findFloorSpot(l, 'plant_small')!;
+      expect(second.y == 0 || second.x == 0, isTrue, reason: '벽에 붙는다: \$second');
+      expect(max(second.x, second.y), greaterThanOrEqualTo(2), reason: '한 칸 띄운다: \$second');
+    });
+
+    test('러그는 가운데에서 가까운 빈 자리', () {
+      final p = occ.findFloorSpot(RoomLayout(), 'rug_round')!;
+      expect((p.x - 4).abs() + (p.y - 4).abs(), lessThanOrEqualTo(2));
     });
 
     test('가득 차면 null (테스트용 매니페스트: 2×2 블록 16개로 방을 채움)', () {
