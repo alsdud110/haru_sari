@@ -5,6 +5,8 @@ import 'package:flutter/material.dart' hide Text;
 import '../app.dart';
 import '../data/rewards.dart';
 import '../theme/tokens.dart';
+import 'motion.dart';
+import 'room/room_painter.dart';
 import 'routine_icon.dart';
 import 'text_motion.dart';
 
@@ -200,7 +202,7 @@ class EmptyHint extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        RoutineIcon(emoji, size: 64),
+        _LookingMinimi(emoji),
         const SizedBox(height: Space.md),
         Text(title, style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
         const SizedBox(height: Space.xs),
@@ -213,6 +215,95 @@ class EmptyHint extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// 빈 화면의 그림: 내 미니미가 두리번거리고 머리 위 말풍선에 [emoji]가 떠 있다.
+/// 몇 번만 두리번거린 뒤 멈춘다. 앱 상태가 없는 곳(테스트 등)에선 이모지만 보인다.
+class _LookingMinimi extends StatefulWidget {
+  const _LookingMinimi(this.emoji);
+  final String emoji;
+
+  @override
+  State<_LookingMinimi> createState() => _LookingMinimiState();
+}
+
+class _LookingMinimiState extends State<_LookingMinimi> with SingleTickerProviderStateMixin {
+  late final _look = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!AppMotion.reduced(context) && !_look.isAnimating) _look.repeat(count: 2);
+  }
+
+  @override
+  void dispose() {
+    _look.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier;
+    if (state == null) return RoutineIcon(widget.emoji, size: 64);
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: 120,
+        height: 104,
+        child: AnimatedBuilder(
+          animation: _look,
+          builder: (context, _) {
+            final v = _look.isAnimating ? _look.value : 0.0;
+            // 왼쪽 보고 → 오른쪽 보고 → 가운데. 고개 돌릴 때 살짝 들썩인다
+            final turn = math.sin(v * 2 * math.pi);
+            final step = (math.sin(v * 4 * math.pi)).abs();
+            return Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.bottomCenter,
+              children: [
+                // 바닥 그림자
+                Positioned(
+                  bottom: 0,
+                  child: Container(
+                    width: 44,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: AppColors.text.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 3 + step * 2,
+                  child: Transform.translate(
+                    offset: Offset(turn * 4, 0),
+                    child: Transform.rotate(
+                      angle: turn * 0.09,
+                      alignment: Alignment.bottomCenter,
+                      child: MinimiView(profile: state.profile, width: 64),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  right: 6 - turn * 3,
+                  child: Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(Radii.md),
+                      boxShadow: [BoxShadow(color: AppColors.text.withValues(alpha: 0.08), blurRadius: 6)],
+                    ),
+                    child: RoutineIcon(widget.emoji, size: 24),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
 }
 
 const weekdayLabels = ['월', '화', '수', '목', '금', '토', '일'];
