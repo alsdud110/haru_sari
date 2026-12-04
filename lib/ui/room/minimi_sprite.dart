@@ -92,7 +92,7 @@ MinimiDraw minimiDrawer(
 }
 
 /// 미니미 레이어 시트를 미리 읽는다 (없으면 아무 일도 없음)
-void preloadMinimi(AssetRegistry? reg, Profile p) => reg?.preloadMinimi(
+Future<void> preloadMinimi(AssetRegistry? reg, Profile p) async => reg?.preloadMinimi(
   outfitId: p.outfitId,
   accessoryId: p.accessoryId,
   earringId: p.earringId,

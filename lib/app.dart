@@ -5,6 +5,7 @@ import 'data/ads.dart';
 import 'data/app_update.dart';
 import 'data/auth.dart';
 import 'data/friend_alarm_sync.dart';
+import 'data/home_widgets.dart';
 import 'data/kakao_share.dart';
 import 'data/reminders.dart';
 import 'data/store.dart';
@@ -61,6 +62,7 @@ class HaruSariApp extends StatefulWidget {
     this.remoteFor,
     this.checkUpdate,
     this.invites,
+    this.homeWidgets,
   });
   final KeyValue kv;
 
@@ -79,6 +81,9 @@ class HaruSariApp extends StatefulWidget {
 
   /// 서버에 업데이트 안내를 묻는다. 없으면 묻지 않는다 (테스트).
   final Future<AppUpdate?> Function()? checkUpdate;
+
+  /// 바탕화면 위젯에 오늘 달성률을 넘긴다. 없으면 넘기지 않는다 (테스트).
+  final HomeWidgets? homeWidgets;
 
   @override
   State<HaruSariApp> createState() => _HaruSariAppState();
@@ -114,6 +119,7 @@ class _HaruSariAppState extends State<HaruSariApp> with WidgetsBindingObserver {
         manifest: widget.manifest,
       );
       if (_state!.onboarded) _state!.syncReminders();
+      widget.homeWidgets?.attach(_state!, _registry);
       final remote = widget.remoteFor?.call(uid);
       if (remote != null) {
         final engine = SyncEngine(_state!, remote, kv, clock: widget.clock);
@@ -141,6 +147,7 @@ class _HaruSariAppState extends State<HaruSariApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) {
+      widget.homeWidgets?.push(); // 자정을 넘겨 돌아오면 새 하루로
       _state?.sync?.flush();
       _state?.sharing?.flush();
       final s = _state, remote = s?.sync?.remote;
@@ -158,6 +165,7 @@ class _HaruSariAppState extends State<HaruSariApp> with WidgetsBindingObserver {
   void _onAuth() {
     if (!widget.auth.signedIn) {
       widget.reminders?.clear();
+      widget.homeWidgets?.detach();
       _disposeState();
       _uid = null;
     }

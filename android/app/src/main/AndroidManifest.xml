@@ -19,6 +19,13 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
+        <!-- 바탕화면 위젯: 오늘 달성률과 미니미 -->
+        <receiver android:name=".HaruWidgetProvider" android:exported="false" android:label="하루살이">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/haru_widget_info" />
+        </receiver>
         <activity
             android:name=".MainActivity"
             android:exported="true"
