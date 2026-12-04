@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -56,8 +57,52 @@ class _RoomEditorScreenState extends State<RoomEditorScreen> with TickerProvider
     _dust.forward(from: 0);
   }
 
+  // 방향 패드로 미니미 걷기: 한 번 누르면 한 칸, 꾹 누르면 계속
+  late final _walk = AnimationController(vsync: this, duration: const Duration(milliseconds: 280));
+  late final _bump = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+  (int, int)? _walkFrom;
+  (int, int) _bumpDir = (0, 0);
+  Timer? _hold;
+
+  void _step((int, int) d) {
+    if (_walk.isAnimating) return;
+    final s = _s, from = s.room.minimi;
+    final to = (from.$1 + d.$1, from.$2 + d.$2);
+    if (!s.moveMinimi(to)) {
+      // 가구나 벽에 막히면 그쪽으로 살짝 움찔
+      HapticFeedback.lightImpact();
+      _bumpDir = d;
+      if (!AppMotion.reduced(context)) _bump.forward(from: 0);
+      return;
+    }
+    HapticFeedback.selectionClick();
+    setState(() => _walkFrom = from);
+    if (AppMotion.reduced(context)) {
+      _walkFrom = null;
+    } else {
+      _walk.forward(from: 0).whenComplete(() {
+        if (mounted && _hold == null) setState(() => _walkFrom = null); // 다 걸으면 정면으로
+      });
+    }
+  }
+
+  void _press((int, int) d) {
+    _hold?.cancel();
+    _step(d);
+    _hold = Timer.periodic(const Duration(milliseconds: 300), (_) => _step(d));
+  }
+
+  void _release() {
+    _hold?.cancel();
+    _hold = null;
+    if (!_walk.isAnimating && _walkFrom != null) setState(() => _walkFrom = null);
+  }
+
   @override
   void dispose() {
+    _hold?.cancel();
+    _walk.dispose();
+    _bump.dispose();
     _dust.dispose();
     _idle.dispose();
     super.dispose();
@@ -226,78 +271,172 @@ class _RoomEditorScreenState extends State<RoomEditorScreen> with TickerProvider
         ],
       ),
       body: SafeArea(
-        child: Column(children: [
-          Expanded(
-            child: Center(
-              child: RoomViewport(
-                lockScroll: _selected != null || _dragId != null,
-                builder: (context, fit) => GestureDetector(
-                  key: const Key('room-editor-canvas'),
-                  behavior: HitTestBehavior.opaque,
-                  // 손가락이 처음 닿은 곳에서 집는다 (기본값은 드래그로 인정된 지점)
-                  dragStartBehavior: DragStartBehavior.down,
-                  onTapUp: (d) => _tap(fit.toCanvas(d.localPosition), scene, reg),
-                  // 작은 화면(가로 스크롤)에서 아무것도 고르지 않았으면 드래그는 스크롤에 양보한다.
-                  // 가구를 탭해 고르면 스크롤이 잠기고 드래그로 옮길 수 있다.
-                  onPanStart: fit.scrolls && _selected == null
-                      ? null
-                      : (d) => _panStart(fit.toCanvas(d.localPosition), scene, reg),
-                  onPanUpdate: fit.scrolls && _selected == null ? null : (d) => _panUpdate(fit.toCanvas(d.localPosition)),
-                  onPanEnd: fit.scrolls && _selected == null ? null : (_) => _panEnd(),
-                  onPanCancel: fit.scrolls && _selected == null ? null : _panEnd,
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([_idle.frame, _dust]),
-                    builder: (context, _) {
-                      final frame = MediaQuery.of(context).disableAnimations ? 0 : _idle.frame.value;
-                      final dust = _dust.isAnimating ? _dustAt : null;
-                      return CustomPaint(
-                        size: fit.size,
-                        foregroundPainter: dust == null ? null : _DustPainter(dust, _dust.value),
-                        painter: IsoRoomPainter(
-                          layout: shownLayout,
-                          scene: scene,
-                          manifest: s.manifest,
-                          registry: reg,
-                          drawMinimi: minimiDrawer(
-                            s.profile,
-                            frame: frame,
-                            registry: reg,
-                            facing: dust == null ? MinimiFacing.front : _lookAt(dust, shownLayout.minimi),
-                          ),
-                          editing: true,
-                          selected: _selected,
-                          ghost: _dragId == null ? null : DragGhost(id: _dragId!, ok: _ghostOk),
-                          repaintKey: frame * 1000 + (_dust.value * 999).round(),
+        child: Column(
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  Center(
+                    child: RoomViewport(
+                      lockScroll: _selected != null || _dragId != null,
+                      builder: (context, fit) => GestureDetector(
+                        key: const Key('room-editor-canvas'),
+                        behavior: HitTestBehavior.opaque,
+                        // 손가락이 처음 닿은 곳에서 집는다 (기본값은 드래그로 인정된 지점)
+                        dragStartBehavior: DragStartBehavior.down,
+                        onTapUp: (d) => _tap(fit.toCanvas(d.localPosition), scene, reg),
+                        // 작은 화면(가로 스크롤)에서 아무것도 고르지 않았으면 드래그는 스크롤에 양보한다.
+                        // 가구를 탭해 고르면 스크롤이 잠기고 드래그로 옮길 수 있다.
+                        onPanStart: fit.scrolls && _selected == null
+                            ? null
+                            : (d) => _panStart(fit.toCanvas(d.localPosition), scene, reg),
+                        onPanUpdate: fit.scrolls && _selected == null
+                            ? null
+                            : (d) => _panUpdate(fit.toCanvas(d.localPosition)),
+                        onPanEnd: fit.scrolls && _selected == null ? null : (_) => _panEnd(),
+                        onPanCancel: fit.scrolls && _selected == null ? null : _panEnd,
+                        child: AnimatedBuilder(
+                          animation: Listenable.merge([_idle.frame, _dust, _walk, _bump]),
+                          builder: (context, _) {
+                            final frame = MediaQuery.of(context).disableAnimations ? 0 : _idle.frame.value;
+                            final dust = _dust.isAnimating ? _dustAt : null;
+                            var layout = shownLayout, sc = scene;
+                            var facing = dust == null ? MinimiFacing.front : _lookAt(dust, shownLayout.minimi);
+                            var shift = Offset.zero;
+                            if (_walkFrom case final from? when _ghostMinimi == null) {
+                              // 걷는 중: 앞뒤 순서는 가까운 칸으로 정하고, 그림은 두 칸 사이에 놓는다
+                              final to = l.minimi, t = Curves.easeInOut.transform(_walk.value);
+                              final a = IsoGrid.tileCenter(from.$1, from.$2), b = IsoGrid.tileCenter(to.$1, to.$2);
+                              final at = t < 0.5 ? from : to;
+                              if (at != to) {
+                                layout = RoomLayout.fromJson(l.toJson())..minimi = at;
+                                sc = RoomScene.build(layout, s.manifest, override: override);
+                              }
+                              shift = Offset.lerp(a, b, t)! - (t < 0.5 ? a : b);
+                              shift += Offset(0, -(math.sin(_walk.value * math.pi * 2)).abs() * 2);
+                              facing = b.dx >= a.dx ? MinimiFacing.sideRight : MinimiFacing.sideLeft;
+                            }
+                            if (_bump.isAnimating) {
+                              final m = l.minimi;
+                              final dir =
+                                  IsoGrid.tileCenter(m.$1 + _bumpDir.$1, m.$2 + _bumpDir.$2) -
+                                  IsoGrid.tileCenter(m.$1, m.$2);
+                              shift += dir / dir.distance * 4 * math.sin(_bump.value * math.pi);
+                            }
+                            final base = minimiDrawer(s.profile, frame: frame, registry: reg, facing: facing);
+                            final MinimiDraw draw = shift == Offset.zero
+                                ? base
+                                : (canvas, rect) {
+                                    canvas.save();
+                                    canvas.translate(shift.dx, shift.dy);
+                                    base(canvas, rect);
+                                    canvas.restore();
+                                  };
+                            return CustomPaint(
+                              size: fit.size,
+                              foregroundPainter: dust == null ? null : _DustPainter(dust, _dust.value),
+                              painter: IsoRoomPainter(
+                                layout: layout,
+                                scene: sc,
+                                manifest: s.manifest,
+                                registry: reg,
+                                drawMinimi: draw,
+                                editing: true,
+                                selected: _selected,
+                                ghost: _dragId == null ? null : DragGhost(id: _dragId!, ok: _ghostOk),
+                                repaintKey: Object.hash(frame, _dust.value, _walk.value, _bump.value),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
+                      ),
+                    ),
                   ),
-                ),
+                  // 미니미 걷기 방향 패드: 엄지가 닿는 오른쪽 아래, 아래 패널과는 한 뼘 띄운다
+                  Positioned(
+                    right: Space.md,
+                    bottom: Space.md,
+                    child: _MinimiPad(onPress: _press, onRelease: _release),
+                  ),
+                ],
               ),
             ),
+            AnimatedSwitcher(
+              duration: Motion.fast,
+              child: _selected == null
+                  ? _StoragePanel(key: const ValueKey('storage'), onPick: _placeFromStorage)
+                  : _SelectedPanel(
+                      key: ValueKey(_selected),
+                      id: _selected!,
+                      canRotate: (s.manifest[_selected!]?.rotatable ?? false) && l.floor.containsKey(_selected),
+                      onRotate: () => _rotate(_selected!),
+                      // 미니미는 보관함에 넣을 수 없다
+                      onPutAway: minimiPicked ? null : () => _putAway(_selected!),
+                      onDone: () => setState(() => _selected = null),
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.sm),
+              child: Text(_selected == null ? '가구나 미니미를 눌러 고르고, 끌어서 옮겨요' : '끌어서 옮기면 칸에 맞춰 놓여요', style: t.bodySmall),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 미니미를 한 칸씩 걷게 하는 대각선 방향 패드.
+/// 그리드 방향: ↖ x-1, ↗ y-1, ↘ x+1, ↙ y+1 (방이 비스듬해서 화면의 대각선이 바닥 줄과 맞는다)
+class _MinimiPad extends StatelessWidget {
+  const _MinimiPad({required this.onPress, required this.onRelease});
+  final ValueChanged<(int, int)> onPress;
+  final VoidCallback onRelease;
+
+  static const size = 104.0, button = 42.0;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget arrow(Alignment at, IconData icon, (int, int) d, String label) => Align(
+      alignment: at,
+      child: Semantics(
+        button: true,
+        label: '미니미 $label',
+        child: GestureDetector(
+          onTapDown: (_) => onPress(d),
+          onTapUp: (_) => onRelease(),
+          onTapCancel: onRelease,
+          child: Container(
+            width: button,
+            height: button,
+            decoration: BoxDecoration(
+              color: AppColors.surface.withValues(alpha: 0.92),
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(color: AppColors.text.withValues(alpha: 0.10), blurRadius: 6, offset: const Offset(0, 2)),
+              ],
+            ),
+            child: Icon(icon, size: 22, color: AppColors.primaryInk),
           ),
-          AnimatedSwitcher(
-            duration: Motion.fast,
-            child: _selected == null
-                ? _StoragePanel(key: const ValueKey('storage'), onPick: _placeFromStorage)
-                : _SelectedPanel(
-                    key: ValueKey(_selected),
-                    id: _selected!,
-                    canRotate: (s.manifest[_selected!]?.rotatable ?? false) && l.floor.containsKey(_selected),
-                    onRotate: () => _rotate(_selected!),
-                    // 미니미는 보관함에 넣을 수 없다
-                    onPutAway: minimiPicked ? null : () => _putAway(_selected!),
-                    onDone: () => setState(() => _selected = null),
-                  ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.sm),
-            child: Text(
-              _selected == null ? '가구나 미니미를 눌러 고르고, 끌어서 옮겨요' : '끌어서 옮기면 칸에 맞춰 놓여요',
-              style: t.bodySmall,
+        ),
+      ),
+    );
+    return SizedBox.square(
+      dimension: size,
+      child: Stack(
+        children: [
+          Center(
+            child: Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(color: AppColors.surface.withValues(alpha: 0.6), shape: BoxShape.circle),
             ),
           ),
-        ]),
+          arrow(Alignment.topLeft, Icons.north_west_rounded, (-1, 0), '왼쪽 위로'),
+          arrow(Alignment.topRight, Icons.north_east_rounded, (0, -1), '오른쪽 위로'),
+          arrow(Alignment.bottomRight, Icons.south_east_rounded, (1, 0), '오른쪽 아래로'),
+          arrow(Alignment.bottomLeft, Icons.south_west_rounded, (0, 1), '왼쪽 아래로'),
+        ],
       ),
     );
   }

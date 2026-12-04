@@ -136,4 +136,25 @@ void main() {
     expect(s.room.floor['bed_single']!.r, Rot.r1, reason: '마지막 위치·방향으로 돌아온다');
     await tester.pump(const Duration(seconds: 3));
   });
+
+  testWidgets('방향 패드: 누르면 미니미가 한 칸 걷고, 가구에 막히면 그대로', (tester) async {
+    final s = await open(tester);
+    expect(s.moveMinimi((4, 3)), isTrue);
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.south_east_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(s.room.minimi, (5, 3));
+    await tester.tap(find.byIcon(Icons.north_west_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(s.room.minimi, (4, 3));
+    // 의자(5,5) 쪽으로는 못 간다
+    expect(s.moveMinimi((4, 5)), isTrue);
+    await tester.tap(find.byIcon(Icons.south_east_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(s.room.minimi, (4, 5));
+    await tester.pump(const Duration(seconds: 3));
+  });
 }
