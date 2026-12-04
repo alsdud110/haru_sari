@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
@@ -26,7 +28,7 @@ class RoomEditorScreen extends StatefulWidget {
   State<RoomEditorScreen> createState() => _RoomEditorScreenState();
 }
 
-class _RoomEditorScreenState extends State<RoomEditorScreen> with SingleTickerProviderStateMixin {
+class _RoomEditorScreenState extends State<RoomEditorScreen> with TickerProviderStateMixin {
   String? _selected;
 
   // 끄는 중
@@ -41,8 +43,22 @@ class _RoomEditorScreenState extends State<RoomEditorScreen> with SingleTickerPr
 
   late final _idle = IdleClock(this);
 
+  // 가구를 내려놓으면 바닥 마름모 둘레에 먼지가 퐁 퍼진다
+  late final _dust = AnimationController(vsync: this, duration: const Duration(milliseconds: 750));
+  List<Offset>? _dustAt;
+
+  void _puff(String id) {
+    if (AppMotion.reduced(context)) return;
+    final s = _s;
+    final f = RoomScene.build(s.room, s.manifest).entries.where((e) => e.id == id).firstOrNull?.footprint;
+    if (f == null) return; // 벽 장식은 바닥에 닿지 않는다
+    _dustAt = RoomScene.footprintDiamond(f);
+    _dust.forward(from: 0);
+  }
+
   @override
   void dispose() {
+    _dust.dispose();
     _idle.dispose();
     super.dispose();
   }
@@ -146,7 +162,10 @@ class _RoomEditorScreenState extends State<RoomEditorScreen> with SingleTickerPr
         showAppToast(context, '여기엔 놓을 수 없어요');
       }
     }
-    if (moved) HapticFeedback.lightImpact();
+    if (moved) {
+      HapticFeedback.lightImpact();
+      _puff(id);
+    }
     setState(() {
       _dragId = null;
       _ghostFloor = null;
@@ -172,6 +191,7 @@ class _RoomEditorScreenState extends State<RoomEditorScreen> with SingleTickerPr
   void _placeFromStorage(ShopItem item) {
     if (_s.use(item)) {
       HapticFeedback.lightImpact();
+      _puff(item.id);
       setState(() => _selected = item.id);
     } else {
       showAppToast(context, '방에 빈 자리가 없어요. 다른 가구를 보관함에 넣어 주세요');
@@ -225,22 +245,29 @@ class _RoomEditorScreenState extends State<RoomEditorScreen> with SingleTickerPr
                   onPanUpdate: fit.scrolls && _selected == null ? null : (d) => _panUpdate(fit.toCanvas(d.localPosition)),
                   onPanEnd: fit.scrolls && _selected == null ? null : (_) => _panEnd(),
                   onPanCancel: fit.scrolls && _selected == null ? null : _panEnd,
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: _idle.frame,
-                    builder: (context, tick, _) {
-                      final frame = MediaQuery.of(context).disableAnimations ? 0 : tick;
+                  child: AnimatedBuilder(
+                    animation: Listenable.merge([_idle.frame, _dust]),
+                    builder: (context, _) {
+                      final frame = MediaQuery.of(context).disableAnimations ? 0 : _idle.frame.value;
+                      final dust = _dust.isAnimating ? _dustAt : null;
                       return CustomPaint(
                         size: fit.size,
+                        foregroundPainter: dust == null ? null : _DustPainter(dust, _dust.value),
                         painter: IsoRoomPainter(
                           layout: shownLayout,
                           scene: scene,
                           manifest: s.manifest,
                           registry: reg,
-                          drawMinimi: minimiDrawer(s.profile, frame: frame, registry: reg),
+                          drawMinimi: minimiDrawer(
+                            s.profile,
+                            frame: frame,
+                            registry: reg,
+                            facing: dust == null ? MinimiFacing.front : _lookAt(dust, shownLayout.minimi),
+                          ),
                           editing: true,
                           selected: _selected,
                           ghost: _dragId == null ? null : DragGhost(id: _dragId!, ok: _ghostOk),
-                          repaintKey: frame,
+                          repaintKey: frame * 1000 + (_dust.value * 999).round(),
                         ),
                       );
                     },
@@ -274,6 +301,57 @@ class _RoomEditorScreenState extends State<RoomEditorScreen> with SingleTickerPr
       ),
     );
   }
+}
+
+/// 먼지가 미니미 가까이에서 일면 그쪽을 돌아본다.
+MinimiFacing _lookAt(List<Offset> dust, (int, int) minimi) {
+  final at = (dust[0] + dust[2]) / 2, me = IsoGrid.tileCenter(minimi.$1, minimi.$2);
+  if ((at - me).distance > IsoGrid.tileW * 1.5 || (at - me).distance < 1) return MinimiFacing.front;
+  return at.dx >= me.dx ? MinimiFacing.sideRight : MinimiFacing.sideLeft;
+}
+
+/// 바닥 마름모의 앞쪽 세 꼭짓점과 앞 두 변 가운데에서 픽셀 구름이 바깥·위로 퍼지며 작아진다.
+class _DustPainter extends CustomPainter {
+  _DustPainter(this.diamond, this.t);
+  final List<Offset> diamond; // 뒤, 오른쪽, 앞, 왼쪽
+  final double t;
+
+  static final _fill = Paint()..color = const Color(0xFFFFFBF2);
+  static final _edge = Paint()..color = const Color(0xFFB59A78);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / IsoGrid.canvasW, size.height / IsoGrid.canvasH);
+    final [_, r, f, l] = diamond;
+    final c = (diamond[0] + f) / 2;
+    final e = Curves.easeOutCubic.transform(t);
+    // 처음엔 크게 부풀었다가 흩어지며 작아진다 (나무 바닥에서도 보이게 흰 속 + 갈색 테두리)
+    final cell = (t < 0.25 ? 3 + t * 8 : 5 - (t - 0.25) / 0.75 * 4).roundToDouble();
+    for (final (i, p) in [l, (l + f) / 2, f, (f + r) / 2, r].indexed) {
+      final out = p - c;
+      final dir = out / math.max(out.distance, 1);
+      for (var k = 0; k < 2; k++) {
+        final q = p + dir * (6.0 + 10 * k) * e + Offset((k - 0.5) * 6, -(6.0 + 4 * ((i + k) % 2)) * e);
+        _puff(canvas, Offset(q.dx.roundToDouble(), q.dy.roundToDouble()), k == 0 ? cell : math.max(cell - 1, 1.0));
+      }
+    }
+    canvas.restore();
+  }
+
+  /// 십자 모양 픽셀 구름 한 덩이
+  void _puff(Canvas canvas, Offset o, double s) {
+    final cells = [Offset.zero, Offset(-s, 0), Offset(s, 0), Offset(0, -s), Offset(0, s)];
+    for (final d in cells) {
+      canvas.drawRect(Rect.fromCenter(center: o + d, width: s + 2, height: s + 2), _edge);
+    }
+    for (final d in cells) {
+      canvas.drawRect(Rect.fromCenter(center: o + d, width: s, height: s), _fill);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DustPainter old) => old.t != t || old.diamond != diamond;
 }
 
 class _SelectedPanel extends StatelessWidget {
