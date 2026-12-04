@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -8,6 +9,7 @@ import 'app.dart';
 import 'config.dart';
 import 'data/admob_ads.dart';
 import 'data/app_update.dart';
+import 'data/home_widgets.dart';
 import 'data/kakao_share.dart';
 import 'ui/friends/dev_kakao_preview.dart';
 import 'data/reminders.dart';
@@ -26,6 +28,7 @@ Future<void> main() async {
   final kv = PrefsKeyValue(await SharedPreferences.getInstance());
   final manifest = await PixelManifest.load();
   final kakao = await KakaoInvites.init();
+  await HomeWidget.setAppGroupId(HomeWidgets.appGroup);
   // 개발 빌드: 카카오톡이 없는 기기에서도 카톡 공유 흐름을 그려서 볼 수 있게 (출시 빌드에는 없음)
   final FriendInvites? invites = kDebugMode ? DevKakaoInvites(kakao) : kakao;
   // 개발 빌드: --dart-define=FAKE_NOW=2026-12-10T09:00 이면 그 시각부터 흐르는 것처럼 (크리스마스 기간 확인용. 출시 빌드에는 없음)
@@ -41,6 +44,7 @@ Future<void> main() async {
       remoteFor: SupabaseRemote.new,
       checkUpdate: () => fetchAppUpdate(kv),
       invites: invites,
+      homeWidgets: HomeWidgets(),
       clock: shift == null ? null : () => DateTime.now().add(shift),
     ),
   );
