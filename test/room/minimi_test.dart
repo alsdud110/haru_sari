@@ -80,6 +80,17 @@ void main() {
     });
   });
 
+  testWidgets('minimiSpriteReady: 시트를 다 읽기 전엔 false (위젯은 그때 다시 그린다)', (tester) async {
+    await tester.runAsync(() async {
+      final reg = AssetRegistry(m, bundle: FakeBundle(await files()));
+      final p = profile(acc: 'acc_glasses');
+      expect(minimiSpriteReady(reg, p), isFalse);
+      expect(minimiSpriteReady(null, p), isFalse);
+      await preloadMinimi(reg, p);
+      expect(minimiSpriteReady(reg, p), isTrue);
+    });
+  });
+
   testWidgets('레이어 순서·겹침·피부색 바꾸기', (tester) async {
     await tester.runAsync(() async {
       final reg = AssetRegistry(m, bundle: FakeBundle(await files()));
