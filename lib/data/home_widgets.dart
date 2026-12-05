@@ -109,12 +109,13 @@ class HomeWidgets {
   Future<Uint8List?> _minimiPng(AppState s) async {
     try {
       // 화면이 같은 시트를 읽는 중이면 preload 가 기다리지 않는다 → 다 읽힐 때까지 기다린다.
-      // shortcut: 3초가 지나도 시트가 없으면(에셋 누락) 앱 화면과 같은 예전 그림으로 그린다
-      for (var i = 0; i < 30 && _reg != null && !minimiSpriteReady(_reg, s.profile); i++) {
+      // 끝내 없으면 예전(벡터) 그림을 넣지 않고 위젯의 지금 그림을 그대로 둔다 (다음 변화 때 다시 시도)
+      for (var i = 0; i < 30 && !minimiSpriteReady(_reg, s.profile); i++) {
         await preloadMinimi(_reg, s.profile);
         if (minimiSpriteReady(_reg, s.profile)) break;
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
+      if (!minimiSpriteReady(_reg, s.profile)) return null;
       const scale = 3.0;
       final rec = ui.PictureRecorder();
       final canvas = Canvas(rec)..scale(scale);
