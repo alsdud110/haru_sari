@@ -25,19 +25,15 @@ class HomeWidgets {
   /// 로그인한 사람의 상태를 따라간다. 바뀔 때마다 위젯을 다시 그린다.
   void attach(AppState s, AssetRegistry? reg) {
     _s?.removeListener(push);
-    _reg?.removeListener(push);
     _s = s;
     _reg = reg;
     s.addListener(push);
-    // 미니미 시트가 늦게 읽히면 그때 다시 그린다
-    reg?.addListener(push);
     push();
   }
 
   /// 로그아웃: 위젯은 "앱에서 시작해요"로 돌아간다.
   void detach() {
     _s?.removeListener(push);
-    _reg?.removeListener(push);
     _s = null;
     _lastData = _lastLook = null;
     unawaited(_save({'signedIn': false}));
@@ -54,12 +50,14 @@ class HomeWidgets {
     _lastData = key;
     // 한 줄로 세워 늦게 끝난 옛 그림이 새 그림을 덮지 않게 한다
     _queue = _queue.then((_) async {
+      // 앱을 새로 켜도 같은 모습이면 다시 그리지 않는다: 위젯 그림이 바뀔 틈을 만들지 않는다
+      _lastLook ??= await _read('minimiLook');
       if (look != _lastLook) {
-        final r = await _minimiPng(s);
-        if (r != null) {
-          await _guard(() => HomeWidget.saveFile('minimi', r.png, extension: 'png', appGroupId: appGroup));
-          // 시트가 아직 덜 읽혀 예전 그림으로 그렸으면 시트가 오면 다시 그린다
-          if (r.sprite) _lastLook = look;
+        final png = await _minimiPng(s);
+        if (png != null) {
+          await _guard(() => HomeWidget.saveFile('minimi', png, extension: 'png', appGroupId: appGroup));
+          await _guard(() => HomeWidget.saveWidgetData('minimiLook', look, appGroupId: appGroup));
+          _lastLook = look;
         }
       }
       await _save(data);
@@ -94,24 +92,36 @@ class HomeWidgets {
     await _guard(() => HomeWidget.updateWidget(iOSName: iOSName, androidName: androidName));
   }
 
+  static Future<String?> _read(String key) async {
+    try {
+      return await HomeWidget.getWidgetData<String>(key, appGroupId: appGroup);
+    } catch (_) {
+      return null;
+    }
+  }
+
   static String _lookKey(AppState s) {
     final p = s.profile;
     return [p.outfitId, p.bottomId, p.accessoryId, p.earringId, p.minimi.toJson(), p.itemColors].join('/');
   }
 
   /// 정면 미니미 한 장 (64×96 프레임을 3배로, 픽셀 그대로).
-  /// [sprite]: 픽셀 시트로 그렸는지 (화면이 같은 시트를 읽는 중이면 preload 가 기다리지 않아 예전 그림이 나온다)
-  Future<({Uint8List png, bool sprite})?> _minimiPng(AppState s) async {
+  Future<Uint8List?> _minimiPng(AppState s) async {
     try {
-      await preloadMinimi(_reg, s.profile);
-      final sprite = _reg == null || minimiSpriteReady(_reg, s.profile);
+      // 화면이 같은 시트를 읽는 중이면 preload 가 기다리지 않는다 → 다 읽힐 때까지 기다린다.
+      // shortcut: 3초가 지나도 시트가 없으면(에셋 누락) 앱 화면과 같은 예전 그림으로 그린다
+      for (var i = 0; i < 30 && _reg != null && !minimiSpriteReady(_reg, s.profile); i++) {
+        await preloadMinimi(_reg, s.profile);
+        if (minimiSpriteReady(_reg, s.profile)) break;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
       const scale = 3.0;
       final rec = ui.PictureRecorder();
       final canvas = Canvas(rec)..scale(scale);
       minimiDrawer(s.profile, frame: 0, registry: _reg)(canvas, const Rect.fromLTWH(0, 0, 64, 96));
       final img = await rec.endRecording().toImage((64 * scale).round(), (96 * scale).round());
       final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
-      return bytes == null ? null : (png: bytes.buffer.asUint8List(), sprite: sprite);
+      return bytes?.buffer.asUint8List();
     } catch (_) {
       return null;
     }
