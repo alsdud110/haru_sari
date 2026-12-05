@@ -38,23 +38,7 @@ MinimiDraw minimiDrawer(
   AssetRegistry? registry,
   MinimiFacing facing = MinimiFacing.front,
 }) {
-  final layers = registry?.minimiLayers(
-    outfitId: p.outfitId,
-    accessoryId: p.accessoryId,
-    earringId: p.earringId,
-    skin: p.minimi.skin,
-    hair: p.minimi.hair,
-    outfit: p.minimi.outfit,
-    hairStyle: p.minimi.hairStyle,
-    eyes: p.minimi.eyes,
-    mouth: p.minimi.mouth,
-    pattern: p.minimi.pattern,
-    bottom: p.minimi.bottom,
-    bottomColor: p.minimi.bottomColor,
-    bottomId: p.bottomId,
-    itemColors: p.itemColors,
-    facing: facing,
-  );
+  final layers = _layers(p, registry, facing);
   if (layers != null) {
     final paint = Paint()..filterQuality = FilterQuality.none;
     return (canvas, frameRect) {
@@ -108,3 +92,25 @@ Future<void> preloadMinimi(AssetRegistry? reg, Profile p) async => reg?.preloadM
   bottomId: p.bottomId,
   itemColors: p.itemColors,
 );
+
+/// 스프라이트 레이어가 다 읽혀 있어 [minimiDrawer] 가 픽셀 그림으로 그리는지
+bool minimiSpriteReady(AssetRegistry? reg, Profile p) => _layers(p, reg, MinimiFacing.front) != null;
+
+List<MinimiLayer>? _layers(Profile p, AssetRegistry? registry, MinimiFacing facing) =>
+    registry?.minimiLayers(
+    outfitId: p.outfitId,
+    accessoryId: p.accessoryId,
+    earringId: p.earringId,
+    skin: p.minimi.skin,
+    hair: p.minimi.hair,
+    outfit: p.minimi.outfit,
+    hairStyle: p.minimi.hairStyle,
+    eyes: p.minimi.eyes,
+    mouth: p.minimi.mouth,
+    pattern: p.minimi.pattern,
+    bottom: p.minimi.bottom,
+    bottomColor: p.minimi.bottomColor,
+    bottomId: p.bottomId,
+    itemColors: p.itemColors,
+    facing: facing,
+  );
