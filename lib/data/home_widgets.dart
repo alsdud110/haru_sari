@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../room/registry.dart';
 import '../ui/room/minimi_sprite.dart';
+import 'season.dart';
 import 'store.dart';
 
 /// 바탕화면 위젯에 오늘 달성률과 미니미 그림을 넘긴다.
@@ -82,6 +83,9 @@ class HomeWidgets {
           : done == 0
           ? '오늘도 작은 것부터 시작해요'
           : '${total - done}개 남았어요',
+      // 위젯이 이 사이에만 크리스마스 모습으로 그린다 (앱을 안 켜도 시각이 되면 스스로 바뀐다)
+      'xmasStart': XmasSeason.start.millisecondsSinceEpoch,
+      'xmasEnd': XmasSeason.end.millisecondsSinceEpoch,
     };
   }
 

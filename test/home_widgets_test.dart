@@ -14,6 +14,8 @@ void main() {
     expect(w['date'], '2026-11-11');
     expect((w['done'], w['total'], w['name']), (0, 2, '민'));
     expect(w['line'], '오늘도 작은 것부터 시작해요');
+    expect(DateTime.fromMillisecondsSinceEpoch(w['xmasStart']! as int, isUtc: true), DateTime.utc(2026, 12, 9, 15));
+    expect(DateTime.fromMillisecondsSinceEpoch(w['xmasEnd']! as int, isUtc: true), DateTime.utc(2027, 1, 10, 15));
 
     s.toggle('a');
     w = HomeWidgets.snapshot(s);
