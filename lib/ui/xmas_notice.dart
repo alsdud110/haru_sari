@@ -99,7 +99,7 @@ class _XmasNoticeState extends State<XmasNotice> {
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('나중에')),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(lastCall ? '상점 가기' : '구경하러 가기!', style: const TextStyle(color: AppColors.primaryInk)),
+              child: Text(lastCall ? '상점 가기' : '구경하러 가기!', style: TextStyle(color: AppColors.primaryInk)),
             ),
           ],
         );
@@ -149,7 +149,7 @@ class _XmasNoticeState extends State<XmasNotice> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('기대할게요!', style: TextStyle(color: AppColors.primaryInk)),
+              child: Text('기대할게요!', style: TextStyle(color: AppColors.primaryInk)),
             ),
           ],
         );

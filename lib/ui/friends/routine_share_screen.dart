@@ -173,7 +173,7 @@ class _RoutineShareScreenState extends State<RoutineShareScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('그대로 둘게요')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('멈추기', style: TextStyle(color: AppColors.primaryInk)),
+            child: Text('멈추기', style: TextStyle(color: AppColors.primaryInk)),
           ),
         ],
       ),
@@ -324,7 +324,7 @@ class _RoutineShareScreenState extends State<RoutineShareScreen> {
                       const SizedBox(height: Space.sm),
                       TextButton(
                         onPressed: _busy ? null : () => _stop(sh),
-                        child: const Text('공유 멈추기', style: TextStyle(color: AppColors.textMuted)),
+                        child: Text('공유 멈추기', style: TextStyle(color: AppColors.textMuted)),
                       ),
                     ],
                   ],

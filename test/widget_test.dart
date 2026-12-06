@@ -4,7 +4,9 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:haru_sari/app.dart';
 import 'package:haru_sari/data/auth.dart';
 import 'package:haru_sari/data/reminders.dart';
+import 'package:haru_sari/data/models.dart';
 import 'package:haru_sari/data/store.dart';
+import 'package:haru_sari/theme/tokens.dart';
 
 import 'room/manifest_test.dart' show loadManifest;
 
@@ -106,6 +108,8 @@ void main() {
     await tester.tap(find.text('나'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('로그아웃'), 200);
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -300)); // 하단 탭에 가리지 않게
+    await tester.pumpAndSettle();
     await tester.tap(find.text('로그아웃'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, '로그아웃'));
@@ -122,6 +126,38 @@ void main() {
     await tester.tap(find.text('카카오로 시작하기'));
     await tester.pumpAndSettle();
     expect(find.text('하루의 오늘'), findsOneWidget);
+  });
+
+  testWidgets('화면 모드: 어둡게 고르면 바로 어두워지고, 앱을 다시 켜도 그대로', (tester) async {
+    final kv = MemoryKeyValue();
+    final auth = DeviceAuthService(kv);
+    await auth.signIn(SocialProvider.kakao);
+    AppState(PrefixedKeyValue(kv, userPrefix(auth.current!.uid)), clock: clock, manifest: manifest)
+        .finishOnboarding(name: '하루', minimi: Minimi(), picked: []);
+    addTearDown(() {
+      appThemeMode.value = 'system';
+      AppColors.dark = false;
+    });
+
+    await pump(tester, kv, auth);
+    Color bg() => tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor ??
+        Theme.of(tester.element(find.byType(Scaffold).first)).scaffoldBackgroundColor;
+    final light = bg();
+    await tester.tap(find.text('나'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('어둡게'));
+    await tester.pumpAndSettle();
+    expect(AppColors.dark, isTrue);
+    expect(bg(), isNot(light));
+    expect(kv.read('themeMode'), 'dark');
+
+    // 앱을 새로 켜면 저장한 모드로 시작한다
+    await tester.pumpWidget(const SizedBox());
+    appThemeMode.value = 'system';
+    AppColors.dark = false;
+    await pump(tester, kv, auth);
+    expect(appThemeMode.value, 'dark');
+    expect(AppColors.dark, isTrue);
   });
 
   testWidgets('기록 탭: 일간·주간·월간이 그려진다', (tester) async {

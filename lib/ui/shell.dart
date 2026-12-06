@@ -67,7 +67,7 @@ class _HomeShellState extends State<HomeShell> {
       ),
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
-          border: isApple ? const Border(top: BorderSide(color: AppColors.line, width: 0.5)) : null,
+          border: isApple ? Border(top: BorderSide(color: AppColors.line, width: 0.5)) : null,
         ),
         child: NavigationBar(
           selectedIndex: _index,

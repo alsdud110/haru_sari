@@ -70,7 +70,7 @@ class RecordsScreen extends StatelessWidget {
                   showSelectedIcon: false,
                   style: SegmentedButton.styleFrom(
                     selectedBackgroundColor: AppColors.selected,
-                    side: const BorderSide(color: AppColors.line),
+                    side: BorderSide(color: AppColors.line),
                   ),
                   segments: const [
                     ButtonSegment(value: RecordRange.day, label: Text('일간')),
@@ -233,7 +233,7 @@ class _Memo extends StatelessWidget {
                   ],
                 ),
               ),
-              if (editable) const Icon(Icons.edit_rounded, size: 18, color: AppColors.textMuted),
+              if (editable) Icon(Icons.edit_rounded, size: 18, color: AppColors.textMuted),
             ],
           ),
         ),
@@ -313,7 +313,7 @@ class _WeekView extends StatelessWidget {
           child: Column(
             children: [
               for (var i = 0; i < 7; i++) ...[
-                if (i > 0) const Divider(height: 1, color: AppColors.line),
+                if (i > 0) Divider(height: 1, color: AppColors.line),
                 ListTile(
                   enabled: !days[i].isAfter(s.today),
                   onTap: () => onPick(days[i]),

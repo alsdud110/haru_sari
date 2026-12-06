@@ -413,7 +413,7 @@ class _MinimiPickerState extends State<MinimiPicker> {
         IconButton.outlined(
           tooltip: '아무렇게나 꾸며 보기',
           onPressed: _shuffle,
-          style: IconButton.styleFrom(side: const BorderSide(color: AppColors.line)),
+          style: IconButton.styleFrom(side: BorderSide(color: AppColors.line)),
           icon: const Icon(Icons.casino_outlined),
         ),
       ],
@@ -460,7 +460,7 @@ class _MinimiPickerState extends State<MinimiPicker> {
       showSelectedIcon: false,
       style: SegmentedButton.styleFrom(
         selectedBackgroundColor: AppColors.selected,
-        side: const BorderSide(color: AppColors.line),
+        side: BorderSide(color: AppColors.line),
       ),
       segments: [for (final e in labels.entries) ButtonSegment(value: e.key, label: Text(e.value))],
       selected: {_tab},
@@ -737,8 +737,8 @@ class _ShopBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(3),
-    decoration: const BoxDecoration(color: AppColors.coinSoft, shape: BoxShape.circle),
-    child: const Icon(Icons.storefront_rounded, size: 11, color: AppColors.text),
+    decoration: BoxDecoration(color: AppColors.coinSoft, shape: BoxShape.circle),
+    child: Icon(Icons.storefront_rounded, size: 11, color: AppColors.text),
   );
 }
 
@@ -866,7 +866,7 @@ class _TemplateRow extends StatelessWidget {
                   IconButton(
                     tooltip: '${r.name} 고치기',
                     onPressed: onEdit,
-                    icon: const Icon(Icons.edit_rounded, size: 20, color: AppColors.textMuted),
+                    icon: Icon(Icons.edit_rounded, size: 20, color: AppColors.textMuted),
                   ),
                 Icon(
                   on ? Icons.check_circle_rounded : Icons.circle_outlined,

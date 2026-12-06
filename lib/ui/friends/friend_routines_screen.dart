@@ -83,7 +83,7 @@ class _FriendRoutinesScreenState extends State<FriendRoutinesScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('그대로 둘게요')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('친구 끊기', style: TextStyle(color: AppColors.primaryInk)),
+            child: Text('친구 끊기', style: TextStyle(color: AppColors.primaryInk)),
           ),
         ],
       ),

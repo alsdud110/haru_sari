@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -89,6 +91,9 @@ class HaruSariApp extends StatefulWidget {
   State<HaruSariApp> createState() => _HaruSariAppState();
 }
 
+/// 화면 밝기: 'system'(기기 따라) · 'light' · 'dark'. '나' 탭에서 바꾼다
+final appThemeMode = ValueNotifier<String>('system');
+
 class _HaruSariAppState extends State<HaruSariApp> with WidgetsBindingObserver {
   AppState? _state;
 
@@ -141,6 +146,37 @@ class _HaruSariAppState extends State<HaruSariApp> with WidgetsBindingObserver {
     widget.invites?.listen(_pending.receive);
     widget.auth.addListener(_onAuth);
     WidgetsBinding.instance.addObserver(this);
+    appThemeMode.value = widget.kv.read('themeMode') ?? 'system';
+    AppColors.dark = _wantDark;
+    appThemeMode.addListener(_onThemeMode);
+  }
+
+  bool get _wantDark => switch (appThemeMode.value) {
+    'dark' => true,
+    'light' => false,
+    _ => WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark,
+  };
+
+  void _onThemeMode() {
+    unawaited(widget.kv.write('themeMode', appThemeMode.value));
+    _applyBrightness();
+  }
+
+  @override
+  void didChangePlatformBrightness() => _applyBrightness();
+
+  /// 색은 [AppColors] 에서 바로 읽으므로 테마만 바꿔선 안 바뀐다: 화면 전체를 다시 짓고 다시 칠한다 (상태는 그대로)
+  void _applyBrightness() {
+    final dark = _wantDark;
+    if (dark == AppColors.dark || !mounted) return;
+    AppColors.dark = dark;
+    void mark(Element e) {
+      e.markNeedsBuild();
+      e.renderObject?.markNeedsPaint();
+      e.visitChildren(mark);
+    }
+    (context as Element).visitChildren(mark);
+    setState(() {});
   }
 
   /// 앱으로 돌아오면 못 보낸 것을 다시 보낸다.
@@ -174,6 +210,7 @@ class _HaruSariAppState extends State<HaruSariApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     widget.auth.removeListener(_onAuth);
+    appThemeMode.removeListener(_onThemeMode);
     WidgetsBinding.instance.removeObserver(this);
     _disposeState();
     super.dispose();

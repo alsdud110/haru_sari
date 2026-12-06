@@ -181,7 +181,7 @@ class _IntroRoutinesDemoState extends _DemoState<IntroRoutinesDemo> {
               color: done ? AppColors.sage : Colors.transparent,
               border: Border.all(color: done ? Colors.transparent : AppColors.line, width: 2),
             ),
-            child: done ? const Icon(Icons.check_rounded, size: 20, color: AppColors.text) : null,
+            child: done ? Icon(Icons.check_rounded, size: 20, color: AppColors.text) : null,
           ),
         ),
       ],

@@ -62,7 +62,7 @@ class _TodayScreenState extends State<TodayScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('아직이에요')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('했어요', style: TextStyle(color: AppColors.primaryInk)),
+            child: Text('했어요', style: TextStyle(color: AppColors.primaryInk)),
           ),
         ],
       ),
@@ -482,7 +482,7 @@ class _Shortcuts extends StatelessWidget {
               ActionChip(
                 label: Text(label),
                 backgroundColor: AppColors.surface,
-                side: const BorderSide(color: AppColors.line),
+                side: BorderSide(color: AppColors.line),
                 onPressed: () => HomeShell.openRecords(context, range),
               ),
           ],

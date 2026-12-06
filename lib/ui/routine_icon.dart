@@ -1,4 +1,8 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
+
+import '../theme/tokens.dart' show AppColors;
 
 /// 루틴·카테고리 아이콘.
 ///
@@ -96,13 +100,25 @@ class RoutineIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final asset = routineIconAsset(emoji);
     if (asset == null) return Text(emoji, style: TextStyle(fontSize: size * 0.86));
-    return Image.asset(
+    final img = Image.asset(
       asset,
       width: size,
       height: size,
       filterQuality: FilterQuality.medium,
       excludeFromSemantics: true,
       errorBuilder: (_, _, _) => Text(emoji, style: TextStyle(fontSize: size * 0.86)),
+    );
+    if (!AppColors.dark) return img;
+    // 어두운 바탕에선 그림의 짙은 윤곽선이 묻힌다: 그림 바깥에 옅은 테를 한 겹 두른다
+    final r = size / 28;
+    return Stack(
+      children: [
+        ImageFiltered(
+          imageFilter: ImageFilter.dilate(radiusX: r, radiusY: r),
+          child: ColorFiltered(colorFilter: ColorFilter.mode(AppColors.text.withValues(alpha: 0.75), BlendMode.srcIn), child: img),
+        ),
+        img,
+      ],
     );
   }
 }

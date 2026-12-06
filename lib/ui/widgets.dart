@@ -125,7 +125,7 @@ class StatChip extends StatelessWidget {
   );
 }
 
-const _style = TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.text);
+TextStyle get _style => TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.text);
 
 class LevelChip extends StatelessWidget {
   const LevelChip({super.key});
