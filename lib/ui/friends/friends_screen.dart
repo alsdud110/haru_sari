@@ -140,7 +140,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                               f.routines.isEmpty ? '공유한 루틴이 없어요' : '루틴 ${f.routines.length}개',
                               style: t.bodySmall,
                             ),
-                            trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                            trailing: Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
                           ),
                         );
                       },

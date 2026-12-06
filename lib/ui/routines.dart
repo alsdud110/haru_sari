@@ -104,7 +104,7 @@ class RoutineManageScreen extends StatelessWidget {
                         ),
                         PopupMenuButton<String>(
                           tooltip: '${r.name} 더보기',
-                          icon: const Icon(Icons.more_vert_rounded, color: AppColors.textMuted),
+                          icon: Icon(Icons.more_vert_rounded, color: AppColors.textMuted),
                           color: AppColors.surface,
                           onSelected: (v) async {
                             if (v == 'edit') {
@@ -140,7 +140,7 @@ class RoutineManageScreen extends StatelessWidget {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('그대로 둘게요')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('지우기', style: TextStyle(color: AppColors.primaryInk)),
+            child: Text('지우기', style: TextStyle(color: AppColors.primaryInk)),
           ),
         ],
       ),
@@ -353,7 +353,7 @@ class _RoutineEditorPageState extends State<RoutineEditorPage> {
                   ActionChip(
                     label: Text(label),
                     backgroundColor: AppColors.surface,
-                    side: const BorderSide(color: AppColors.line),
+                    side: BorderSide(color: AppColors.line),
                     onPressed: () => setState(() => r.weekdays = {...days}),
                   ),
               ],
@@ -446,7 +446,7 @@ class _UnfoldArrow extends StatelessWidget {
       turns: open ? 0.5 : 0,
       duration: AppMotion.reduced(context) ? Duration.zero : AppMotion.unfoldDuration,
       curve: AppMotion.unfoldCurve,
-      child: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textMuted),
+      child: Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textMuted),
     ),
   );
 }

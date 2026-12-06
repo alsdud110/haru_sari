@@ -365,7 +365,7 @@ class _ShopScreenState extends State<ShopScreen> {
               onSelected: (v) => setState(() => _affordableOnly = v),
               backgroundColor: AppColors.surface,
               selectedColor: AppColors.selected,
-              side: const BorderSide(color: AppColors.line),
+              side: BorderSide(color: AppColors.line),
             ),
           ),
           if (cat == ShopCategory.xmas) const _XmasBanner(),
@@ -454,7 +454,7 @@ class _CategoryBar extends StatelessWidget {
             showCheckmark: false,
             backgroundColor: AppColors.surface,
             selectedColor: AppColors.selected,
-            side: const BorderSide(color: AppColors.line),
+            side: BorderSide(color: AppColors.line),
           ),
           const SizedBox(width: Space.sm),
         ],
@@ -517,7 +517,7 @@ class _ShopCard extends StatelessWidget {
                 const SizedBox(height: Space.xs),
                 Row(
                   children: [
-                    if (locked) const Icon(Icons.lock_rounded, size: 13, color: AppColors.textMuted),
+                    if (locked) Icon(Icons.lock_rounded, size: 13, color: AppColors.textMuted),
                     if (!owned && !locked) const Icon(Icons.circle, size: 10, color: AppColors.coin),
                     if (owned) const Icon(Icons.check_rounded, size: 14, color: AppColors.sage),
                     const SizedBox(width: 4),
@@ -750,7 +750,7 @@ Future<void> showItemSheet(BuildContext context, ShopItem item) {
                                             : Border.all(color: AppColors.line),
                                       ),
                                       child: p.owned.contains(item.withColor(c).id)
-                                          ? const Icon(Icons.check_rounded, size: 16, color: AppColors.text)
+                                          ? Icon(Icons.check_rounded, size: 16, color: AppColors.text)
                                           : null,
                                     ),
                                   ),

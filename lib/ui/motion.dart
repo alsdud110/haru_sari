@@ -166,7 +166,7 @@ class _SnackHostState extends State<_SnackHost> with SingleTickerProviderStateMi
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(widget.message, style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.4)),
+                    child: Text(widget.message, style: TextStyle(color: AppColors.background, fontSize: 14, height: 1.4)),
                   ),
                   if (widget.actionLabel != null)
                     TextButton(
@@ -174,7 +174,7 @@ class _SnackHostState extends State<_SnackHost> with SingleTickerProviderStateMi
                         widget.onAction?.call();
                         dismiss();
                       },
-                      child: Text(widget.actionLabel!, style: const TextStyle(color: AppColors.primarySoft)),
+                      child: Text(widget.actionLabel!, style: TextStyle(color: AppColors.primarySoft)),
                     ),
                 ],
               ),
@@ -256,7 +256,7 @@ class _ToastHostState extends State<_ToastHost> with SingleTickerProviderStateMi
               borderRadius: BorderRadius.circular(99),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
-                child: Text(widget.message, style: const TextStyle(color: Colors.white, fontSize: 14)),
+                child: Text(widget.message, style: TextStyle(color: AppColors.background, fontSize: 14)),
               ),
             ),
           ),
@@ -366,9 +366,9 @@ class _SpringPopState extends State<SpringPop> with SingleTickerProviderStateMix
 
 /// 일정한 속도(linear)로 계속 도는 로딩 표시.
 class AppSpinner extends StatefulWidget {
-  const AppSpinner({super.key, this.size = 22, this.color = AppColors.text});
+  const AppSpinner({super.key, this.size = 22, this.color});
   final double size;
-  final Color color;
+  final Color? color;
   @override
   State<AppSpinner> createState() => _AppSpinnerState();
 }
@@ -389,7 +389,7 @@ class _AppSpinnerState extends State<AppSpinner> with SingleTickerProviderStateM
       turns: _c, // AnimationController 기본 곡선이 linear
       child: SizedBox.square(
         dimension: widget.size,
-        child: CustomPaint(painter: _ArcPainter(widget.color)),
+        child: CustomPaint(painter: _ArcPainter(widget.color ?? AppColors.text)),
       ),
     ),
   );
@@ -488,7 +488,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
 class Confetti extends StatefulWidget {
   const Confetti({super.key});
   static const duration = Duration(milliseconds: 2200);
-  static const colors = [AppColors.primary, AppColors.coin, AppColors.sage, AppColors.sky, AppColors.primarySoft];
+  static List<Color> get colors => [AppColors.primary, AppColors.coin, AppColors.sage, AppColors.sky, AppColors.primarySoft];
 
   @override
   State<Confetti> createState() => _ConfettiState();

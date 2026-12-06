@@ -393,12 +393,12 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           FilledButton(onPressed: _save, child: const Text('저장')),
           const SizedBox(height: Space.xxl),
-          const Divider(color: AppColors.line),
+          Divider(color: AppColors.line),
           const SizedBox(height: Space.sm),
           Center(
             child: TextButton(
               onPressed: () => _confirmDelete(context),
-              child: const Text('계정 삭제', style: TextStyle(color: AppColors.textMuted)),
+              child: Text('계정 삭제', style: TextStyle(color: AppColors.textMuted)),
             ),
           ),
         ],
@@ -423,7 +423,7 @@ class _AccountScreenState extends State<AccountScreen> {
               const Text('이 계정의 루틴, 기록, 레벨과 코인, 방, 배지가 모두 함께 지워지고 되돌릴 수 없어요'),
               if (error != null) ...[
                 const SizedBox(height: Space.md),
-                Text(error!, style: const TextStyle(color: AppColors.primaryInk)),
+                Text(error!, style: TextStyle(color: AppColors.primaryInk)),
               ],
             ],
           ),
@@ -447,8 +447,8 @@ class _AccountScreenState extends State<AccountScreen> {
                       }
                     },
               child: busy
-                  ? const AppSpinner(size: 18, color: AppColors.primaryInk)
-                  : const Text('삭제', style: TextStyle(color: AppColors.primaryInk)),
+                  ? AppSpinner(size: 18, color: AppColors.primaryInk)
+                  : Text('삭제', style: TextStyle(color: AppColors.primaryInk)),
             ),
           ],
         ),

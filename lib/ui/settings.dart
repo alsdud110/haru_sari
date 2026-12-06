@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoSlidingSegmentedControl;
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
@@ -46,7 +46,7 @@ class ProfileScreen extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      decoration: const BoxDecoration(color: AppColors.surfaceMuted, shape: BoxShape.circle),
+                      decoration: BoxDecoration(color: AppColors.surfaceMuted, shape: BoxShape.circle),
                       padding: const EdgeInsets.all(Space.sm),
                       child: MinimiView(profile: p, width: 48),
                     ),
@@ -110,9 +110,11 @@ class ProfileScreen extends StatelessWidget {
             ),
           ],
           const SizedBox(height: Space.lg),
+          const _Section('화면', [_ThemeModePicker()]),
+          const SizedBox(height: Space.lg),
           _Section('알림', [
             SwitchListTile.adaptive(
-              secondary: const Icon(Icons.notifications_none_rounded, color: AppColors.textMuted),
+              secondary: Icon(Icons.notifications_none_rounded, color: AppColors.textMuted),
               title: Text('알림 전체 허용', style: t.titleMedium),
               subtitle: Text('앱의 모든 알림을 켜거나 꺼요', style: t.bodySmall),
               value: p.alarms.allOn,
@@ -344,13 +346,57 @@ class _Section extends StatelessWidget {
         child: Column(
           children: [
             for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const Divider(height: 1, color: AppColors.line),
+              if (i > 0) Divider(height: 1, color: AppColors.line),
               children[i],
             ],
           ],
         ),
       ),
     ],
+  );
+}
+
+/// 기기 설정 따라 · 밝게 · 어둡게
+class _ThemeModePicker extends StatelessWidget {
+  const _ThemeModePicker();
+
+  static const _labels = {'system': '기기 설정', 'light': '밝게', 'dark': '어둡게'};
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: appThemeMode,
+    builder: (context, mode, _) => Padding(
+      padding: const EdgeInsets.all(Space.md),
+      child: SizedBox(
+        width: double.infinity,
+        child: isApple
+            ? CupertinoSlidingSegmentedControl<String>(
+                groupValue: mode,
+                backgroundColor: AppColors.surfaceMuted,
+                thumbColor: AppColors.selected,
+                children: {
+                  for (final e in _labels.entries)
+                    e.key: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                      child: Text(e.value, style: TextStyle(color: AppColors.text)),
+                    ),
+                },
+                onValueChanged: (v) {
+                  if (v != null) appThemeMode.value = v;
+                },
+              )
+            : SegmentedButton<String>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  selectedBackgroundColor: AppColors.selected,
+                  side: BorderSide(color: AppColors.line),
+                ),
+                segments: [for (final e in _labels.entries) ButtonSegment(value: e.key, label: Text(e.value))],
+                selected: {mode},
+                onSelectionChanged: (v) => appThemeMode.value = v.first,
+              ),
+      ),
+    ),
   );
 }
 
@@ -368,8 +414,8 @@ class _Tile extends StatelessWidget {
     title: Text(title, style: Theme.of(context).textTheme.titleMedium),
     subtitle: Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
     trailing: isApple
-        ? const Icon(CupertinoIcons.chevron_forward, size: 16, color: AppColors.textMuted)
-        : const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+        ? Icon(CupertinoIcons.chevron_forward, size: 16, color: AppColors.textMuted)
+        : Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
     onTap: onTap,
   );
 }
@@ -423,7 +469,7 @@ class AlarmSettingsScreen extends StatelessWidget {
                   activeThumbColor: AppColors.primary,
                   onChanged: enabled ? (v) => s.updateAlarms(a..routineStart = v) : null,
                 ),
-                const Divider(height: 1, color: AppColors.line),
+                Divider(height: 1, color: AppColors.line),
                 SwitchListTile.adaptive(
                   title: const Text('하루 마감 알림'),
                   subtitle: const Text('오늘 하루를 돌아볼 시간을 알려드려요'),
@@ -454,7 +500,7 @@ class AlarmSettingsScreen extends StatelessWidget {
               child: Column(
                 children: [
                   for (var i = 0; i < timed.length; i++) ...[
-                    if (i > 0) const Divider(height: 1, color: AppColors.line),
+                    if (i > 0) Divider(height: 1, color: AppColors.line),
                     SwitchListTile.adaptive(
                       title: RoutineLabel('${timed[i].emoji} ${timed[i].name}', style: t.bodyLarge),
                       subtitle: Text(

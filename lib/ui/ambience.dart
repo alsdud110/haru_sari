@@ -21,12 +21,16 @@ enum DayPhase {
   };
 
   /// 맨 위에 옅게 까는 하늘색 (아래로 종이색에 녹아든다). 글자색은 그대로 둘 만큼 옅게.
-  Color get sky => switch (this) {
-    morning => const Color(0xFFFBEFC8), // 아침 햇살
-    day => AppColors.background,
-    evening => const Color(0xFFF8D9C4), // 노을
-    night => const Color(0xFFE3E0F0), // 밤하늘 라벤더
-  };
+  Color get sky {
+    final c = switch (this) {
+      morning => const Color(0xFFFBEFC8), // 아침 햇살
+      day => AppColors.background,
+      evening => const Color(0xFFF8D9C4), // 노을
+      night => const Color(0xFFE3E0F0), // 밤하늘 라벤더
+    };
+    // 어두운 화면엔 같은 빛을 아주 옅게만 (밝은 색이 그대로면 글자가 묻힌다)
+    return AppColors.dark ? Color.lerp(AppColors.background, c, 0.12)! : c;
+  }
 }
 
 /// 맨 위에서 아래로 [phase] 하늘색이 종이색으로 번지는 배경.

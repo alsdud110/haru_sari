@@ -2,26 +2,30 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 /// 하루살이 디자인 토큰. 위젯에서 색·간격을 직접 쓰지 말고 여기서 가져온다.
 class AppColors {
-  static const background = Color(0xFFF7F0E6); // 크림색 종이. 테두리 없는 흰 면이 떠 보이게 한 단계 짙다
-  static const surface = Color(0xFFFFFFFF);
-  static const surfaceMuted = Color(0xFFF3EBE0);
-  static const line = Color(0xFFE8DDCF);
-  static const selected = Color(0xFFEBE1D3); // 탭·칸 선택 표시. 노을빛은 달성률에만 쓴다
+  /// 어두운 화면이면 true. [ThemeModeScope] 가 바꾸고 화면 전체를 다시 그린다. 방 그림 색은 그대로 둔다
+  static bool dark = false;
 
-  static const text = Color(0xFF3B3129);
-  static const textMuted = Color(0xFF7B7266); // 흰 바탕에서 4.7:1
+  static Color get background => dark ? const Color(0xFF1E1915) : const Color(0xFFF7F0E6); // 크림색 종이. 테두리 없는 흰 면이 떠 보이게 한 단계 짙다
+  static Color get surface => dark ? const Color(0xFF29231E) : const Color(0xFFFFFFFF);
+  static Color get surfaceMuted => dark ? const Color(0xFF322B25) : const Color(0xFFF3EBE0);
+  static Color get line => dark ? const Color(0xFF3E362F) : const Color(0xFFE8DDCF);
+  static Color get selected => dark ? const Color(0xFF3A3029) : const Color(0xFFEBE1D3); // 탭·칸 선택 표시. 노을빛은 달성률에만 쓴다
+
+  static Color get text => dark ? const Color(0xFFF1E9DF) : const Color(0xFF3B3129);
+  static Color get textMuted => dark ? const Color(0xFFA99E91) : const Color(0xFF7B7266); // 흰 바탕에서 4.7:1
 
   static const primary = Color(0xFFE08A5B); // 노을빛 테라코타
-  static const primaryInk = Color(0xFFA8552B); // 글자로 쓸 때 (흰 바탕 5.2:1)
-  static const primarySoft = Color(0xFFF8DCCB);
+  static Color get primaryInk => dark ? const Color(0xFFF0A57C) : const Color(0xFFA8552B); // 글자로 쓸 때 (흰 바탕 5.2:1)
+  static Color get primarySoft => dark ? const Color(0xFF4B3125) : const Color(0xFFF8DCCB);
   static const sage = Color(0xFF8FAE8B); // 완료·성장
-  static const sageInk = Color(0xFF4F7A4B); // 글자로 쓸 때 (흰 바탕 5.0:1)
-  static const sageSoft = Color(0xFFDCE8D8);
+  static Color get sageInk => dark ? const Color(0xFFA8C9A4) : const Color(0xFF4F7A4B); // 글자로 쓸 때 (흰 바탕 5.0:1)
+  static Color get sageSoft => dark ? const Color(0xFF2D3A2B) : const Color(0xFFDCE8D8);
   static const coin = Color(0xFFE5B547);
-  static const coinSoft = Color(0xFFFBEFCB);
+  static Color get coinSoft => dark ? const Color(0xFF40351E) : const Color(0xFFFBEFCB);
   static const sky = Color(0xFF9DBBD8);
 
   // 방 그림용
@@ -84,7 +88,7 @@ ThemeData buildTheme() {
       seedColor: AppColors.primary,
       primary: AppColors.primary,
       surface: AppColors.surface,
-      brightness: Brightness.light,
+      brightness: AppColors.dark ? Brightness.dark : Brightness.light,
     ),
     scaffoldBackgroundColor: AppColors.background,
     // iOS: 물결 없이 눌림만 살짝, 옆으로 밀며 넘기고 뒤로 쓸어 닫는다. 안드로이드: 머티리얼 기본(물결·시스템 뒤로 가기)
@@ -123,14 +127,15 @@ ThemeData buildTheme() {
       labelLarge: t.copyWith(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 0),
     ),
     appBarTheme: AppBarTheme(
+      systemOverlayStyle: AppColors.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       backgroundColor: AppColors.background,
       foregroundColor: AppColors.text,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: ios,
       titleTextStyle: ios
-          ? const TextStyle(fontFamily: AppFonts.cheer, color: AppColors.text, fontSize: 18, fontWeight: FontWeight.w600)
-          : const TextStyle(fontFamily: AppFonts.cheer, color: AppColors.text, fontSize: 24, fontWeight: FontWeight.w600),
+          ? TextStyle(fontFamily: AppFonts.cheer, color: AppColors.text, fontSize: 18, fontWeight: FontWeight.w600)
+          : TextStyle(fontFamily: AppFonts.cheer, color: AppColors.text, fontSize: 24, fontWeight: FontWeight.w600),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -146,7 +151,7 @@ ThemeData buildTheme() {
       style: OutlinedButton.styleFrom(
         foregroundColor: AppColors.text,
         minimumSize: const Size.fromHeight(48),
-        side: const BorderSide(color: AppColors.line),
+        side: BorderSide(color: AppColors.line),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.md)),
       ),
     ),
@@ -155,15 +160,15 @@ ThemeData buildTheme() {
       fillColor: AppColors.surface,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(Radii.md),
-        borderSide: const BorderSide(color: AppColors.line),
+        borderSide: BorderSide(color: AppColors.line),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(Radii.md),
-        borderSide: const BorderSide(color: AppColors.line),
+        borderSide: BorderSide(color: AppColors.line),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(Radii.md),
-        borderSide: const BorderSide(color: AppColors.text, width: 1.5),
+        borderSide: BorderSide(color: AppColors.text, width: 1.5),
       ),
     ),
     navigationBarTheme: ios
@@ -195,7 +200,7 @@ ThemeData buildTheme() {
             surfaceTintColor: Colors.transparent,
             indicatorColor: AppColors.selected,
             labelTextStyle: WidgetStateProperty.all(
-              const TextStyle(fontFamily: AppFonts.latin, fontFamilyFallback: AppFonts.fallback, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.text),
+              TextStyle(fontFamily: AppFonts.latin, fontFamilyFallback: AppFonts.fallback, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.text),
             ),
           ),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),

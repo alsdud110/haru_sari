@@ -46,7 +46,7 @@ class _UpdatePromptState extends State<UpdatePrompt> {
                 open();
                 if (!u.force) Navigator.pop(ctx, false);
               },
-              child: const Text('업데이트', style: TextStyle(color: AppColors.primaryInk)),
+              child: Text('업데이트', style: TextStyle(color: AppColors.primaryInk)),
             ),
           ],
         ),
