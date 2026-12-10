@@ -77,7 +77,14 @@ enum ItemColor {
 }
 
 /// 색을 고른 가구의 id는 '원래id~색이름'이다.
-String baseIdOf(String id) => id.split('~').first;
+String baseIdOf(String id) => placedIdOf(id).split('~').first;
+
+/// 방에 같은 가구를 여러 개 놓을 때 두 번째부터 배치 키에 붙는 꼬리 ('chair_wood@2', 'bed~sage@3').
+/// 보유·그림·이름은 꼬리를 뗀 id로 찾는다. 구매는 한 번이고, 놓는 개수만 늘어난다.
+const copySep = '@';
+
+/// 배치 키 → 가구 id (꼬리 '@n'을 뗀다)
+String placedIdOf(String key) => key.split(copySep).first;
 
 /// 상점 아이템 하나 (가구·의상·액세서리).
 /// [variant]는 그림 그릴 때 쓰는 모양 번호다.
@@ -490,7 +497,7 @@ bool inCategory(ShopItem i, ShopCategory c) => switch (c) {
 
 ShopItem? itemById(String? id) {
   if (id == null) return null;
-  final parts = id.split('~');
+  final parts = placedIdOf(id).split('~');
   for (final i in shopCatalog) {
     if (i.id != parts[0]) continue;
     if (parts.length == 1) return i;

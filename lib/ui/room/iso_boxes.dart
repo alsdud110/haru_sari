@@ -10,8 +10,32 @@ import '../../room/palette.dart';
 /// 좌표는 R0 기준 점유 칸 안의 위치 (x: 0~w, y: 0~d, 단위 타일)와 바닥에서의 높이 (z, px).
 /// R0에서 앞면은 +y 쪽(왼쪽 아래)이다.
 class IsoBox {
-  const IsoBox(this.x0, this.y0, this.x1, this.y1, this.z0, this.z1, this.ramp, {this.pattern, this.ink = _cream});
+  const IsoBox(this.x0, this.y0, this.x1, this.y1, this.z0, this.z1, this.ramp, {this.pattern, this.ink = _cream})
+      : shape = IsoShape.box;
+
+  /// 둥근 덩어리 (눈사람 공 등). 상자 범위 안에 명암 있는 타원으로 그린다.
+  /// 가로 반지름은 바닥 범위의 화면 폭, 세로 반지름은 높이의 절반이다. 깊이 순서는 상자처럼 정한다.
+  const IsoBox.ball(this.x0, this.y0, this.x1, this.y1, this.z0, this.z1, this.ramp)
+      : shape = IsoShape.ball,
+        pattern = null,
+        ink = _cream;
+
+  /// 원기둥 (화분·기둥·갓·스툴 방석 등). 바닥 범위에 꼭 맞는 원을 z0에서 z1까지 세운다.
+  const IsoBox.cyl(this.x0, this.y0, this.x1, this.y1, this.z0, this.z1, this.ramp)
+      : shape = IsoShape.cyl,
+        pattern = null,
+        ink = _cream;
+
   final double x0, y0, x1, y1, z0, z1;
+
+  final IsoShape shape;
+
+  /// 같은 범위·높이·색으로 모양만 [shape]인 것 (회전할 때 쓴다)
+  IsoBox _moved(double x0, double y0, double x1, double y1) => switch (shape) {
+        IsoShape.box => IsoBox(x0, y0, x1, y1, z0, z1, ramp, pattern: pattern, ink: ink),
+        IsoShape.ball => IsoBox.ball(x0, y0, x1, y1, z0, z1, ramp),
+        IsoShape.cyl => IsoBox.cyl(x0, y0, x1, y1, z0, z1, ramp),
+      };
 
   /// 윗면, 왼쪽 면, 오른쪽 면, 모서리선 색 (0xRRGGBB)
   final List<int> ramp;
@@ -22,6 +46,9 @@ class IsoBox {
   /// 무늬 색 (윗면, 왼쪽 면, 오른쪽 면)
   final List<int> ink;
 }
+
+/// 상자를 무엇으로 그릴지: 각진 상자, 둥근 덩어리, 원기둥
+enum IsoShape { box, ball, cyl }
 
 /// 상자 면에 찍는 무늬.
 enum BoxPattern { dots, check, stripe, heart, flower, hstripe, brick }
@@ -281,12 +308,12 @@ List<IsoBox>? _boxesById(String id, double w, double d) => switch (id) {
   'sofa_cream' => _sofa(w, _paleFrame),
   'sofa_sage' => _sofa(w, _sage),
   'sofa_pink' => _sofa(w, _pink),
-  'chair_stool' => [..._legs(w, d, 0.27, 0.08, 18, _wood), IsoBox(0.25, 0.25, 0.75, 0.75, 18, 23, _terra)],
+  // 납작한 덩어리 위에 뒤쪽 등받이 덩어리
   'chair_bean' => [
-    IsoBox(0.12, 0.12, 0.88, 0.88, 0, 14, _lav),
-    IsoBox(0.2, 0.14, 0.8, 0.5, 14, 28, _lav),
-    IsoBox(0.22, 0.5, 0.78, 0.84, 14, 18, _lav),
+    IsoBox.ball(0.12, 0.12, 0.88, 0.88, 0, 12, _lav),
+    IsoBox.ball(0.16, 0.12, 0.84, 0.6, 12, 29, _lav), // 등받이: 앉는 자리 위로 넉넉히 덮어 떠 보이지 않게
   ],
+  'chair_stool' => [..._legs(w, d, 0.27, 0.08, 18, _wood), IsoBox.cyl(0.2, 0.2, 0.8, 0.8, 18, 23, _terra)],
   'table_side' => [
     IsoBox(0.44, 0.44, 0.56, 0.56, 0, 26, _wood),
     IsoBox(0.2, 0.2, 0.8, 0.8, 26, 30, _wood),
@@ -363,49 +390,68 @@ List<IsoBox>? _boxesById(String id, double w, double d) => switch (id) {
     IsoBox(0.7, 0.83, 0.74, 0.85, 20, 28, _white), // 손잡이
     IsoBox(0.7, 0.83, 0.74, 0.85, 34, 42, _white),
   ],
+  // 둥근 토분에 둥근 기둥 선인장 (꼭대기는 둥글게)
   'plant_cactus' => [
-    IsoBox(0.32, 0.32, 0.68, 0.68, 0, 12, _terra),
-    IsoBox(0.4, 0.4, 0.6, 0.6, 12, 36, _green),
-    IsoBox(0.6, 0.44, 0.72, 0.56, 20, 30, _green),
-    IsoBox(0.28, 0.44, 0.4, 0.56, 16, 24, _green),
+    IsoBox.cyl(0.26, 0.26, 0.74, 0.74, 0, 12, _terra),
+    IsoBox.cyl(0.38, 0.38, 0.62, 0.62, 12, 31, _green),
+    IsoBox.ball(0.38, 0.38, 0.62, 0.62, 31, 37, _green),
+    IsoBox.cyl(0.62, 0.44, 0.74, 0.56, 20, 29, _green),
+    IsoBox.cyl(0.26, 0.44, 0.38, 0.56, 16, 23, _green),
   ],
+  // 둥근 화분에 둥근 잎 덩어리, 그 위에 동그란 꽃 셋
   'plant_flower' => [
-    IsoBox(0.3, 0.3, 0.7, 0.7, 0, 12, _white),
-    IsoBox(0.28, 0.28, 0.72, 0.72, 12, 24, _green),
-    IsoBox(0.32, 0.32, 0.46, 0.46, 24, 30, _pink),
-    IsoBox(0.54, 0.36, 0.68, 0.5, 24, 32, _butter),
-    IsoBox(0.4, 0.54, 0.54, 0.68, 24, 29, _terra),
+    IsoBox.cyl(0.26, 0.26, 0.74, 0.74, 0, 12, _white),
+    IsoBox.ball(0.24, 0.24, 0.76, 0.76, 12, 24, _green),
+    IsoBox.ball(0.3, 0.3, 0.46, 0.46, 24, 31, _pink),
+    IsoBox.ball(0.54, 0.36, 0.7, 0.52, 25, 32, _butter),
+    IsoBox.ball(0.4, 0.54, 0.56, 0.7, 24, 30, _terra),
   ],
+  // 둥근 화분, 둥근 줄기, 잎은 큰 덩어리 위에 작은 덩어리, 옆으로 삐져나온 작은 덩어리 둘
+  // (조각끼리 부피가 겹치지 않게 놓아야 그리는 순서가 맞는다)
   'plant_tree' => [
-    IsoBox(0.3, 0.3, 0.7, 0.7, 0, 16, _white),
-    IsoBox(0.46, 0.46, 0.54, 0.54, 16, 44, _wood),
-    IsoBox(0.22, 0.22, 0.78, 0.78, 44, 66, _green),
-    IsoBox(0.32, 0.32, 0.68, 0.68, 66, 82, _green),
+    IsoBox.cyl(0.24, 0.24, 0.76, 0.76, 0, 16, _white),
+    IsoBox.cyl(0.46, 0.46, 0.54, 0.54, 16, 42, _wood),
+    IsoBox.ball(0.2, 0.2, 0.8, 0.8, 42, 66, _green),
+    IsoBox.ball(0.8, 0.4, 0.98, 0.6, 48, 60, _green),
+    IsoBox.ball(0.4, 0.8, 0.6, 0.98, 45, 57, _green),
+    IsoBox.ball(0.3, 0.3, 0.7, 0.7, 66, 84, _green),
   ],
-  'lamp_mood' => [IsoBox(0.36, 0.36, 0.64, 0.64, 0, 6, _wood), IsoBox(0.28, 0.28, 0.72, 0.72, 6, 28, _butter)],
+  // 둥근 받침 위에 동그랗게 빛나는 등
+  'lamp_mood' => [IsoBox.cyl(0.3, 0.3, 0.7, 0.7, 0, 6, _wood), IsoBox.ball(0.26, 0.26, 0.74, 0.74, 6, 29, _butter)],
+  // 둥근 받침·기둥·갓
   'lamp_floor' => [
-    IsoBox(0.36, 0.36, 0.64, 0.64, 0, 4, _wood),
-    IsoBox(0.47, 0.47, 0.53, 0.53, 4, 66, _wood),
-    IsoBox(0.28, 0.28, 0.72, 0.72, 66, 90, _butter),
+    IsoBox.cyl(0.3, 0.3, 0.7, 0.7, 0, 4, _wood),
+    IsoBox.cyl(0.46, 0.46, 0.54, 0.54, 4, 66, _wood),
+    IsoBox.cyl(0.22, 0.22, 0.78, 0.78, 66, 90, _butter),
   ],
   'decor_books' => [
     IsoBox(0.25, 0.3, 0.7, 0.65, 0, 5, _sky),
     IsoBox(0.28, 0.32, 0.72, 0.68, 5, 10, _terra),
     IsoBox(0.3, 0.3, 0.66, 0.62, 10, 14, _sage),
   ],
+  // 둥근 몸통·머리에 동그란 귀·팔·발. 얼굴은 머리 앞쪽(+y) 표면에 붙인다.
   'decor_bear' => [
-    IsoBox(0.3, 0.32, 0.7, 0.68, 0, 18, _bear),
-    IsoBox(0.3, 0.68, 0.44, 0.8, 0, 8, _bear), // 다리
-    IsoBox(0.56, 0.68, 0.7, 0.8, 0, 8, _bear),
-    IsoBox(0.28, 0.3, 0.72, 0.7, 18, 34, _bear), // 머리
-    IsoBox(0.28, 0.44, 0.38, 0.56, 34, 39, _bear), // 귀
-    IsoBox(0.62, 0.44, 0.72, 0.56, 34, 39, _bear),
-    IsoBox(0.42, 0.7, 0.58, 0.76, 20, 27, _white), // 주둥이
+    IsoBox.ball(0.3, 0.3, 0.7, 0.7, 0, 19, _bear), // 몸통
+    IsoBox.ball(0.17, 0.43, 0.3, 0.57, 7, 15, _bear), // 팔
+    IsoBox.ball(0.7, 0.43, 0.83, 0.57, 7, 15, _bear),
+    IsoBox.ball(0.28, 0.7, 0.44, 0.84, 0, 7, _bear), // 발
+    IsoBox.ball(0.56, 0.7, 0.72, 0.84, 0, 7, _bear),
+    IsoBox.ball(0.28, 0.28, 0.72, 0.72, 19, 32, _bear), // 머리
+    // 귀는 머리 위에 따로 얹는다 (머리와 부피가 겹치면 방향에 따라 한쪽이 머리에 가려진다)
+    IsoBox.ball(0.24, 0.42, 0.38, 0.56, 32, 38, _bear),
+    IsoBox.ball(0.62, 0.42, 0.76, 0.56, 32, 38, _bear),
+    IsoBox.ball(0.43, 0.72, 0.57, 0.8, 22, 28, _white), // 주둥이
+    IsoBox(0.48, 0.8, 0.52, 0.82, 25, 27, _solid(_coal)), // 코
+    IsoBox(0.41, 0.72, 0.45, 0.74, 28, 30, _solid(_coal)), // 눈
+    IsoBox(0.57, 0.72, 0.61, 0.74, 28, 30, _solid(_coal)),
   ],
+  // 둥근 나무 받침 위의 동그란 유리 어항, 앞에 비치는 물고기 한 마리
   'decor_fishbowl' => [
-    IsoBox(0.2, 0.25, 0.8, 0.75, 0, 22, _wood),
-    IsoBox(0.24, 0.29, 0.76, 0.71, 22, 42, _sky),
-    IsoBox(0.24, 0.29, 0.76, 0.71, 42, 44, _wood),
+    IsoBox.cyl(0.2, 0.2, 0.8, 0.8, 0, 10, _wood), // 받침
+    IsoBox.ball(0.22, 0.22, 0.78, 0.78, 10, 43, _sky), // 유리 어항
+    IsoBox.cyl(0.38, 0.38, 0.62, 0.62, 43, 45, _sky), // 위 입구
+    IsoBox(0.5, 0.78, 0.6, 0.8, 24, 28, _solid(_terra[1])), // 물고기
+    IsoBox(0.6, 0.78, 0.63, 0.8, 23, 29, _solid(_terra[1])), // 꼬리
   ],
   'decor_mirror' => [
     IsoBox(0.25, 0.4, 0.75, 0.6, 0, 4, _wood),
@@ -413,13 +459,14 @@ List<IsoBox>? _boxesById(String id, double w, double d) => switch (id) {
     IsoBox(0.3, 0.5, 0.7, 0.52, 8, 72, _sky), // 거울 면
   ],
   'decor_cattower' => [
-    IsoBox(0.15, 0.15, 0.85, 0.85, 0, 6, _paleFrame),
-    IsoBox(0.25, 0.25, 0.4, 0.4, 6, 50, _tan), // 기둥
+    // 기둥과 발판은 둥글게, 집은 네모 그대로, 꼭대기 고양이는 동그랗게 웅크린다
+    IsoBox.cyl(0.12, 0.12, 0.88, 0.88, 0, 6, _paleFrame),
+    IsoBox.cyl(0.24, 0.24, 0.41, 0.41, 6, 50, _tan), // 기둥
     IsoBox(0.45, 0.2, 0.85, 0.6, 6, 30, _sage), // 집
-    IsoBox(0.15, 0.15, 0.6, 0.6, 50, 54, _paleFrame),
-    IsoBox(0.25, 0.25, 0.4, 0.4, 54, 84, _tan),
-    IsoBox(0.12, 0.12, 0.55, 0.55, 84, 88, _paleFrame),
-    IsoBox(0.2, 0.2, 0.46, 0.46, 88, 96, _grey), // 고양이
+    IsoBox.cyl(0.1, 0.1, 0.62, 0.62, 50, 54, _paleFrame),
+    IsoBox.cyl(0.24, 0.24, 0.41, 0.41, 54, 84, _tan),
+    IsoBox.cyl(0.08, 0.08, 0.58, 0.58, 84, 88, _paleFrame),
+    IsoBox.ball(0.18, 0.18, 0.48, 0.48, 88, 94, _grey), // 고양이
   ],
   'decor_xmas' => [
     IsoBox(0.38, 0.38, 0.62, 0.62, 0, 10, _wood),
@@ -465,32 +512,30 @@ List<IsoBox>? _boxesById(String id, double w, double d) => switch (id) {
     IsoBox(0.81, 0.88, 0.86, 0.94, 7, 10, _solid(_cream[0])),
   ],
   'decor_snowman' => [
-    IsoBox(0.2, 0.2, 0.8, 0.8, 0, 2, _white), // 눈 더미
-    for (final (m, z0, z1) in const [
-      (0.3, 2.0, 5.0), (0.23, 5.0, 9.0), (0.2, 9.0, 18.0), (0.23, 18.0, 22.0), (0.3, 22.0, 24.0), // 아래 공
-      (0.32, 24.0, 27.0), (0.27, 27.0, 36.0), (0.32, 36.0, 38.0), // 가운데 공
-      (0.35, 42.0, 45.0), (0.32, 45.0, 53.0), (0.36, 53.0, 56.0), // 머리
-    ])
-      IsoBox(m, m, 1 - m, 1 - m, z0, z1, _white),
-    IsoBox(0.3, 0.3, 0.7, 0.7, 38, 42, _red, pattern: _hstripe), // 줄무늬 목도리
-    IsoBox(0.56, 0.73, 0.64, 0.77, 27, 38, _red, pattern: _hstripe), // 늘어진 끝
-    IsoBox(0.47, 0.73, 0.53, 0.76, 29, 31, _solid(_coal)), // 단추
-    IsoBox(0.47, 0.73, 0.53, 0.76, 33, 35, _solid(_coal)),
-    IsoBox(0.47, 0.8, 0.53, 0.83, 13, 15, _solid(_coal)),
-    IsoBox(0.06, 0.48, 0.27, 0.52, 31, 33, _wood), // 나뭇가지 팔과 손가락
-    IsoBox(0.06, 0.48, 0.1, 0.52, 33, 37, _wood),
-    IsoBox(0.73, 0.48, 0.94, 0.52, 32, 34, _wood),
-    IsoBox(0.9, 0.48, 0.94, 0.52, 34, 38, _wood),
-    IsoBox(0.39, 0.68, 0.44, 0.7, 49, 51, _solid(_coal)), // 눈
-    IsoBox(0.56, 0.68, 0.61, 0.7, 49, 51, _solid(_coal)),
-    IsoBox(0.48, 0.68, 0.53, 0.82, 46, 48, _terra), // 당근 코
-    IsoBox(0.34, 0.68, 0.38, 0.69, 46, 48, _solid(_terra[1])), // 볼
-    IsoBox(0.62, 0.68, 0.66, 0.69, 46, 48, _solid(_terra[1])),
-    IsoBox(0.28, 0.28, 0.72, 0.72, 56, 58, _black), // 모자 챙, 빨간 띠, 몸통
-    IsoBox(0.36, 0.36, 0.64, 0.64, 58, 61, _red),
-    IsoBox(0.4, 0.64, 0.47, 0.66, 58, 61, _solid(_sage[2])), // 띠에 꽂은 호랑가시
-    IsoBox(0.47, 0.64, 0.51, 0.66, 58, 61, _solid(_red[0])),
-    IsoBox(0.36, 0.36, 0.64, 0.64, 61, 70, _black),
+    // 몸통·머리·목도리·모자 챙은 둥근 덩어리. 얼굴·단추는 공 앞쪽(+y) 표면에 붙인다.
+    IsoBox.ball(0.2, 0.2, 0.8, 0.8, 0, 2, _white), // 눈 더미
+    IsoBox.ball(0.26, 0.26, 0.74, 0.74, 2, 27, _white), // 아래 공
+    IsoBox.ball(0.335, 0.335, 0.665, 0.665, 27, 42, _white), // 가운데 공
+    IsoBox.ball(0.32, 0.32, 0.68, 0.68, 42, 45, _red), // 목도리
+    IsoBox.ball(0.36, 0.36, 0.64, 0.64, 45, 58, _white), // 머리
+    IsoBox(0.56, 0.68, 0.62, 0.7, 34, 43, _solid(_red[1])), // 늘어진 목도리 끝 (가늘어서 테두리 없이 한 색)
+    IsoBox(0.47, 0.665, 0.53, 0.695, 31, 33, _solid(_coal)), // 단추
+    IsoBox(0.47, 0.665, 0.53, 0.695, 35, 37, _solid(_coal)),
+    IsoBox(0.47, 0.74, 0.53, 0.77, 14, 16, _solid(_coal)),
+    IsoBox(0.06, 0.48, 0.33, 0.52, 34, 36, _wood), // 나뭇가지 팔과 손가락
+    IsoBox(0.06, 0.48, 0.1, 0.52, 36, 40, _wood),
+    IsoBox(0.67, 0.48, 0.94, 0.52, 35, 37, _wood),
+    IsoBox(0.9, 0.48, 0.94, 0.52, 37, 41, _wood),
+    IsoBox(0.41, 0.64, 0.46, 0.66, 52, 54, _solid(_coal)), // 눈
+    IsoBox(0.54, 0.64, 0.59, 0.66, 52, 54, _solid(_coal)),
+    IsoBox(0.48, 0.64, 0.53, 0.76, 49, 51, _terra), // 당근 코
+    IsoBox(0.37, 0.64, 0.41, 0.65, 49, 51, _solid(_terra[1])), // 볼
+    IsoBox(0.6, 0.64, 0.64, 0.65, 49, 51, _solid(_terra[1])),
+    IsoBox.ball(0.33, 0.33, 0.67, 0.67, 58, 60, _black), // 모자 챙, 빨간 띠, 몸통
+    IsoBox(0.42, 0.42, 0.58, 0.58, 60, 63, _red),
+    IsoBox(0.44, 0.58, 0.5, 0.6, 60, 63, _solid(_sage[2])), // 띠에 꽂은 호랑가시
+    IsoBox(0.5, 0.58, 0.53, 0.6, 60, 63, _solid(_red[0])),
+    IsoBox(0.42, 0.42, 0.58, 0.58, 63, 71, _black),
   ],
   'fireplace' => [
     IsoBox(0.06, 0.1, w - 0.06, 0.5, 0, 56, _terra, pattern: _brick, ink: _mortar),
@@ -782,17 +827,7 @@ IsoBox rotateBox(IsoBox b, (int, int) footprint, Rot r) {
   };
   final (ax, ay) = turn(b.x0, b.y0);
   final (bx, by) = turn(b.x1, b.y1);
-  return IsoBox(
-    ax < bx ? ax : bx,
-    ay < by ? ay : by,
-    ax < bx ? bx : ax,
-    ay < by ? by : ay,
-    b.z0,
-    b.z1,
-    b.ramp,
-    pattern: b.pattern,
-    ink: b.ink,
-  );
+  return b._moved(ax < bx ? ax : bx, ay < by ? ay : by, ax < bx ? bx : ax, ay < by ? by : ay);
 }
 
 /// 뒤 → 앞 순서 (나중에 그릴수록 앞). 서로 겹치지 않는 상자들이라고 본다.
@@ -816,6 +851,14 @@ List<IsoBox> sortBackToFront(List<IsoBox> boxes) {
 void drawIsoBoxes(Canvas c, List<IsoBox> boxes, (int, int) footprint, Rot r, int gx, int gy, {bool antiAlias = true}) {
   Offset p(double x, double y, double z) => IsoGrid.toCanvas(gx + x, gy + y).translate(0, -z);
   for (final b in sortBackToFront([for (final b in boxes) rotateBox(b, footprint, r)])) {
+    if (b.shape == IsoShape.ball) {
+      _drawBall(c, b, p, antiAlias);
+      continue;
+    }
+    if (b.shape == IsoShape.cyl) {
+      _drawCyl(c, b, p, antiAlias);
+      continue;
+    }
     final faces = [
       ([p(b.x0, b.y1, b.z0), p(b.x1, b.y1, b.z0), p(b.x1, b.y1, b.z1), p(b.x0, b.y1, b.z1)], b.ramp[1]), // 왼쪽
       ([p(b.x1, b.y0, b.z0), p(b.x1, b.y1, b.z0), p(b.x1, b.y1, b.z1), p(b.x1, b.y0, b.z1)], b.ramp[2]), // 오른쪽
@@ -856,6 +899,61 @@ void drawIsoBoxes(Canvas c, List<IsoBox> boxes, (int, int) footprint, Rot r, int
       c.drawPath(path, line);
     }
   }
+}
+
+/// 둥근 덩어리: 그림자 색 타원 위에 왼쪽 위(광원)로 치우친 밝은 타원 둘, 그리고 테두리.
+/// 위아래 덩어리가 살짝 겹쳐 붙어 보이게 세로 반지름을 1.5px 키운다.
+void _drawBall(Canvas c, IsoBox b, Offset Function(double, double, double) p, bool antiAlias) {
+  final ctr = p((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
+  final rx = 16 * ((b.x1 - b.x0) + (b.y1 - b.y0)), ry = (b.z1 - b.z0) / 2 + 1.5;
+  Rect oval(double k, double shift) =>
+      Rect.fromCenter(center: ctr.translate(-rx * shift, -ry * shift), width: 2 * rx * k, height: 2 * ry * k);
+  Paint fill(int color) => Paint()
+    ..color = Color(0xFF000000 | color)
+    ..isAntiAlias = antiAlias;
+  c.drawOval(oval(1, 0), fill(b.ramp[2]));
+  c.drawOval(oval(0.86, 0.12), fill(b.ramp[1]));
+  c.drawOval(oval(0.5, 0.3), fill(b.ramp[0]));
+  c.drawOval(
+    oval(1, 0),
+    Paint()
+      ..color = Color(0xFF000000 | b.ramp[3])
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..isAntiAlias = antiAlias,
+  );
+}
+
+/// 원기둥: 바닥 범위에 꼭 맞는 원(화면에서는 가로:세로 2:1 타원)을 세운다.
+/// 옆면은 가운데를 기준으로 왼쪽이 밝고(ramp[1]) 오른쪽이 어둡다(ramp[2]). 윗면은 ramp[0].
+void _drawCyl(Canvas c, IsoBox b, Offset Function(double, double, double) p, bool antiAlias) {
+  final cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+  final top = p(cx, cy, b.z1), bottom = p(cx, cy, b.z0);
+  // 반지름 r칸인 원은 화면에서 가로 32·√2·r, 세로 그 절반이다 (r = 범위 폭의 절반, 가로·세로 평균)
+  final rx = 32 * 1.41421356 * ((b.x1 - b.x0) + (b.y1 - b.y0)) / 4, ry = rx / 2;
+  final topOval = Rect.fromCenter(center: top, width: 2 * rx, height: 2 * ry);
+  final side = Path.combine(
+    PathOperation.union,
+    Path()..addRect(Rect.fromLTRB(top.dx - rx, top.dy, top.dx + rx, bottom.dy)),
+    Path()..addOval(Rect.fromCenter(center: bottom, width: 2 * rx, height: 2 * ry)),
+  );
+  Paint fill(int color) => Paint()
+    ..color = Color(0xFF000000 | color)
+    ..isAntiAlias = antiAlias;
+  final line = Paint()
+    ..color = Color(0xFF000000 | b.ramp[3])
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1
+    ..isAntiAlias = antiAlias;
+  c.drawPath(side, fill(b.ramp[2]));
+  c.save();
+  // 자르는 선도 번지지 않게 (픽셀 그림은 팔레트 색만 써야 한다)
+  c.clipRect(Rect.fromLTRB(top.dx - rx - 2, top.dy - ry - 2, top.dx, bottom.dy + ry + 2), doAntiAlias: antiAlias);
+  c.drawPath(side, fill(b.ramp[1]));
+  c.restore();
+  c.drawPath(side, line);
+  c.drawOval(topOval, fill(b.ramp[0]));
+  c.drawOval(topOval, line);
 }
 
 /// 면 하나에 무늬를 찍는다. 면 안의 점 (s, t)는 [o] + [u]·s + [v]·t 이고, 범위는 0~[a], 0~[b] (단위: 칸).

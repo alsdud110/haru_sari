@@ -58,7 +58,8 @@ List<String> newlyEarned({required Profile profile, required Map<String, DayLog>
     }
   }
 
-  final placedFurniture = profile.room?.count ?? profile.placed.length;
+  // 같은 가구를 여러 개 놓아도 한 종류로 센다
+  final placedFurniture = profile.room?.kinds ?? profile.placed.length;
   check('first_item', profile.owned.isNotEmpty);
   check('room_5', placedFurniture >= 5);
   check('first_outfit', profile.outfitId != null || profile.bottomId != null);

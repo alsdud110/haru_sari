@@ -65,8 +65,8 @@ class FakeServer implements Remote {
     xp += x;
     totalXp += x;
     var ups = 0;
-    while (xp >= level * 50) {
-      xp -= level * 50;
+    while (xp >= RewardRules.xpToNext(level)) {
+      xp -= RewardRules.xpToNext(level);
       level++;
       ups++;
     }
@@ -121,7 +121,7 @@ class FakeServer implements Remote {
     roomIsPublic = on;
   }
 
-  /// 날짜 → 그날 광고 보상을 준 횟수 (claim_ad_reward 와 같은 규칙: 하루 5번, 10코인)
+  /// 날짜 → 그날 광고 보상을 준 횟수 (claim_ad_reward 와 같은 규칙: 하루 5번, AdRules.coins)
   final Map<String, int> adUsed = {};
 
   /// 서버에 광고 보상 함수를 아직 올리지 않은 상태를 흉내 낸다
@@ -135,8 +135,31 @@ class FakeServer implements Remote {
     final n = adUsed[day] ?? 0;
     if (n >= 5) return AdReply(ok: false, used: n, wallet: wallet);
     adUsed[day] = n + 1;
-    coins += 10;
+    coins += AdRules.coins;
     return AdReply(ok: true, used: n + 1, wallet: wallet);
+  }
+
+  /// 서버가 만들어 둔 선물 (reward_notices 와 같은 규칙: [받기]를 눌러야 코인이 들어오고, 한 번만)
+  final notices = <RewardNotice>[];
+  final claimedNotices = <int>[];
+
+  @override
+  Future<List<RewardNotice>> rewardNotices() async {
+    _net();
+    return [for (final n in notices) if (!claimedNotices.contains(n.id)) n];
+  }
+
+  @override
+  Future<Wallet> claimRewardNotice(int id) async {
+    _net();
+    calls.add('gift $id');
+    final n = notices.where((e) => e.id == id).firstOrNull;
+    if (n == null) throw const RemoteRejected('no such gift');
+    if (!claimedNotices.contains(id)) {
+      claimedNotices.add(id);
+      coins += n.coins;
+    }
+    return wallet;
   }
 
   /// 크리스마스 출석을 받은 날 (supabase/migrations/20261201000000_xmas_season.sql 와 같은 규칙: 하루 한 번)
@@ -403,7 +426,7 @@ void main() {
     expect(a.s.profile.coins, 0);
   });
 
-  test('광고 보상: 하루 5번까지 10코인씩 받고, 서버 지갑과 맞는다', () async {
+  test('광고 보상: 하루 5번까지 20코인씩 받고, 서버 지갑과 맞는다', () async {
     final server = FakeServer();
     final a = device(server);
     await a.sync.start();
@@ -411,23 +434,23 @@ void main() {
     expect(a.s.adsLeftToday, 5);
     expect(a.s.grantAdReward(), isTrue);
     expect(a.s.grantAdReward(), isTrue);
-    expect((a.s.adsLeftToday, a.s.profile.coins), (3, 20));
+    expect((a.s.adsLeftToday, a.s.profile.coins), (3, 40));
     for (var i = 0; i < 3; i++) {
       expect(a.s.grantAdReward(), isTrue);
     }
     expect(a.s.grantAdReward(), isFalse); // 여섯 번째는 주지 않는다
-    expect((a.s.adsLeftToday, a.s.profile.coins), (0, 50));
+    expect((a.s.adsLeftToday, a.s.profile.coins), (0, 100));
     await settle(a.sync);
     expect(server.adUsed['2026-11-11'], 5);
-    expect(server.coins, 50);
-    expect(a.s.profile.coins, 50);
+    expect(server.coins, 100);
+    expect(a.s.profile.coins, 100);
 
     // 다음 날에는 다시 5번
     now = now.add(const Duration(days: 1));
     expect(a.s.adsLeftToday, 5);
     expect(a.s.grantAdReward(), isTrue);
     await settle(a.sync);
-    expect(server.coins, 60);
+    expect(server.coins, 120);
   });
 
   test('크리스마스 출석: 루틴 체크 한 번에 서버에도 하루 한 번 20코인', () async {
@@ -458,11 +481,11 @@ void main() {
     server.offline = true;
     expect(b.s.adsLeftToday, 5);
     expect(b.s.grantAdReward(), isTrue);
-    expect(b.s.profile.coins, 10);
+    expect(b.s.profile.coins, 20);
     server.offline = false;
     await settle(b.sync);
-    expect(server.coins, 50);
-    expect(b.s.profile.coins, 50); // 서버 지갑으로
+    expect(server.coins, 100);
+    expect(b.s.profile.coins, 100); // 서버 지갑으로
     expect(b.s.adsLeftToday, 0); // 서버가 센 횟수로
   });
 

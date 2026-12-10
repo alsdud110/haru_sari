@@ -9,7 +9,9 @@ class RewardRules {
   static const perfectBonusCoins = 5;
   static const levelUpCoins = 20;
 
-  static int xpToNext(int level) => level * 50;
+  /// 다음 레벨까지 필요한 경험치. 2026-12-10 에 `레벨 × 50` → `20 + 레벨 × 25` 로 낮췄다 (Lv10까지 2250 → 1305).
+  /// 서버 _add_xp (supabase/migrations/20261210000000_growth.sql) 와 같아야 한다.
+  static int xpToNext(int level) => 20 + level * 25;
 }
 
 /// 광고 보상 규칙. 광고를 끝까지 보면 코인을 받는다 (경험치는 주지 않는다).
@@ -18,8 +20,9 @@ class AdRules {
   /// 하루에 볼 수 있는 횟수
   static const perDay = 5;
 
-  /// 한 번 볼 때 받는 코인. 다섯 번 다 보면 50코인이다.
-  static const coins = 10;
+  /// 한 번 볼 때 받는 코인. 다섯 번 다 보면 100코인이다 (2026-12-10 에 10 → 20).
+  /// 서버 claim_ad_reward (supabase/migrations/20261210000000_growth.sql) 와 같아야 한다.
+  static const coins = 20;
 }
 
 class DailyReward {

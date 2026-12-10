@@ -65,6 +65,23 @@ class InviteClaim {
   final Wallet? wallet;
 }
 
+/// 서버가 만들어 둔 선물 하나 (크리스마스 선물, 레벨 다시 계산, 신규 가입 선물 등). 글은 서버가 정한다.
+/// [받기]를 눌러야 [coins] 가 지갑에 들어온다.
+class RewardNotice {
+  const RewardNotice({required this.id, required this.title, required this.body, required this.coins});
+  final int id;
+  final String title;
+  final String body;
+  final int coins;
+
+  factory RewardNotice.fromRow(Map<String, dynamic> r) => RewardNotice(
+    id: (r['id'] as num).toInt(),
+    title: r['title'] as String? ?? '',
+    body: r['body'] as String? ?? '',
+    coins: (r['coins'] as num?)?.toInt() ?? 0,
+  );
+}
+
 /// 서버가 요청을 받았지만 처리하지 못했다 (함수가 없거나 값이 맞지 않음). 다시 보내도 같으므로 버린다.
 /// 연결이 끊긴 것과는 다르다 — 그때는 다른 예외가 나고, 요청을 남겨 두었다가 다시 보낸다.
 class RemoteRejected implements Exception {
@@ -94,6 +111,13 @@ abstract class Remote {
   /// 크리스마스 출석 보상 (supabase/migrations/20261201000000_xmas_season.sql). 하루 한 번, 기간 밖이면 거절한다.
   /// 이미 받았으면 지갑만 돌려준다.
   Future<Wallet> xmasBonus(String day);
+
+  /// 아직 안 받은 선물 (supabase/migrations/20261210000000_growth.sql). 팝업으로 보여 준다.
+  Future<List<RewardNotice>> rewardNotices();
+
+  /// 선물 [받기]. 서버가 한 번만 코인을 넣고(이미 받았으면 넣지 않음) 지금 지갑을 돌려준다.
+  /// 내 선물이 아니거나 없으면 [RemoteRejected].
+  Future<Wallet> claimRewardNotice(int id);
 
   /// 내 방이 방문 공개 상태인지.
   Future<bool> roomPublic();
@@ -259,6 +283,19 @@ class SyncEngine {
 
   void _kick() {
     if (!_disposed) flush();
+  }
+
+  /// 선물 [받기] (supabase/migrations/20261210000000_growth.sql claim_reward_notice).
+  /// 바로 서버에 묻는다 (오프라인이면 예외 → 팝업이 다음에 다시 뜬다).
+  /// 보낼 요청이 남아 있으면 그 요청을 보낸 뒤의 서버 지갑으로 맞춘다 (먼저 맞추면 아직 안 올린 코인이 사라져 보인다).
+  Future<void> claimGift(int id) async {
+    final w = await _remote.claimRewardNotice(id);
+    if (_disposed) return;
+    if (_pending.isEmpty) {
+      _s.applyWallet(w);
+    } else {
+      _kick();
+    }
   }
 
   void dispose() {

@@ -228,9 +228,29 @@ class _RoomEditorScreenState extends State<RoomEditorScreen> with TickerProvider
   void _putAway(String id) {
     final item = itemById(id);
     if (item == null) return;
-    _s.putAway(item);
+    // 같은 가구가 여러 개면 고른 것 하나만 뺀다 (보관함에는 마지막 하나를 뺄 때 들어간다)
+    final more = _s.removeOne(id);
     setState(() => _selected = null);
-    showAppToast(context, '${item.name}${josa(item.name, '을', '를')} 보관함에 넣었어요');
+    showAppToast(
+      context,
+      more ? '${item.name}${josa(item.name, '을', '를')} 하나 뺐어요' : '${item.name}${josa(item.name, '을', '를')} 보관함에 넣었어요',
+    );
+  }
+
+  void _addCopy(String id) {
+    final r = _s.addCopy(id);
+    switch (r.status) {
+      case CopyStatus.ok:
+        HapticFeedback.lightImpact();
+        _puff(r.key!);
+        setState(() => _selected = r.key);
+      case CopyStatus.tooMany:
+        showAppToast(context, '같은 가구는 ${RoomLayout.maxCopies}개까지 놓을 수 있어요');
+      case CopyStatus.noRoom:
+        showAppToast(context, '방에 빈 자리가 없어요. 다른 가구를 보관함에 넣어 주세요');
+      case CopyStatus.notCopyable:
+        break;
+    }
   }
 
   void _placeFromStorage(ShopItem item) {
@@ -370,6 +390,8 @@ class _RoomEditorScreenState extends State<RoomEditorScreen> with TickerProvider
                       id: _selected!,
                       canRotate: (s.manifest[_selected!]?.rotatable ?? false) && l.floor.containsKey(_selected),
                       onRotate: () => _rotate(_selected!),
+                      count: minimiPicked ? 0 : s.placedCount(_selected!),
+                      onAddCopy: minimiPicked ? null : () => _addCopy(_selected!),
                       // 미니미는 보관함에 넣을 수 없다
                       onPutAway: minimiPicked ? null : () => _putAway(_selected!),
                       onDone: () => setState(() => _selected = null),
@@ -499,31 +521,66 @@ class _SelectedPanel extends StatelessWidget {
     required this.id,
     required this.canRotate,
     required this.onRotate,
+    required this.count,
+    required this.onAddCopy,
     required this.onPutAway,
     required this.onDone,
   });
   final String id;
   final bool canRotate;
   final VoidCallback onRotate;
+
+  /// 방에 놓인 같은 가구 수 (미니미는 0)
+  final int count;
+  final VoidCallback? onAddCopy;
   final VoidCallback? onPutAway;
   final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context) {
     final item = itemById(id);
-    final name = id == RoomScene.minimiId ? '내 미니미' : (item?.name ?? id);
+    final base = id == RoomScene.minimiId ? '내 미니미' : (item?.name ?? id);
+    final name = count > 1 ? '$base · $count개' : base;
     final t = Theme.of(context).textTheme;
     return Container(
       margin: const EdgeInsets.fromLTRB(Space.gutter, Space.sm, Space.gutter, Space.sm),
       padding: const EdgeInsets.all(Space.md),
       decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(Radii.lg)),
-      child: Row(children: [
-        Expanded(child: Text(name, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis)),
-        if (canRotate)
-          IconButton(tooltip: '회전', onPressed: onRotate, icon: const Icon(Icons.rotate_90_degrees_ccw_rounded)),
-        if (onPutAway != null)
-          IconButton(tooltip: '보관함으로', onPressed: onPutAway, icon: const Icon(Icons.inventory_2_outlined)),
-        IconButton(tooltip: '선택 해제', onPressed: onDone, icon: const Icon(Icons.check_rounded)),
+      // 이름은 위 줄(두 줄까지, 띄어쓰기에서 바뀜), 버튼은 아래 줄. 작은 화면에서도 이름이 잘리지 않는다.
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text(name, style: t.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: Space.xs),
+        Row(children: [
+          if (onAddCopy != null)
+            TextButton.icon(
+              key: const Key('room-editor-add-copy'),
+              onPressed: onAddCopy,
+              icon: const Icon(Icons.add_rounded, size: 20),
+              label: const Text('하나 더', maxLines: 1, softWrap: false),
+            ),
+          const Spacer(),
+          // 작은 화면(320)에서도 한 줄에 들어가게 조금 촘촘하게
+          if (canRotate)
+            IconButton(
+              tooltip: '회전',
+              visualDensity: VisualDensity.compact,
+              onPressed: onRotate,
+              icon: const Icon(Icons.rotate_90_degrees_ccw_rounded),
+            ),
+          if (onPutAway != null)
+            IconButton(
+              tooltip: '보관함으로',
+              visualDensity: VisualDensity.compact,
+              onPressed: onPutAway,
+              icon: const Icon(Icons.inventory_2_outlined),
+            ),
+          IconButton(
+            tooltip: '선택 해제',
+            visualDensity: VisualDensity.compact,
+            onPressed: onDone,
+            icon: const Icon(Icons.check_rounded),
+          ),
+        ]),
       ]),
     );
   }

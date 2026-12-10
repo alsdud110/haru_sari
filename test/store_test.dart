@@ -137,10 +137,16 @@ void main() {
     });
 
     test('레벨업: 경험치가 넘치면 다음 레벨로 넘어간다', () {
-      final r1 = addXp(1, 40, 20);
+      final r1 = addXp(1, 40, 20); // Lv1 → 2 에 45
       expect(r1.level, 2);
-      expect(r1.xp, 10);
+      expect(r1.xp, 15);
       expect(r1.levelsGained, 1);
+    });
+
+    test('레벨 곡선: 20 + 레벨 × 25, Lv10까지 누적 1305 (서버 _add_xp 와 같다)', () {
+      expect([for (final l in [1, 2, 5, 9]) RewardRules.xpToNext(l)], [45, 70, 145, 245]);
+      expect(addXp(1, 0, 1305), (level: 10, xp: 0, levelsGained: 9));
+      expect(addXp(1, 0, 1304).level, 9);
     });
 
     test('날이 바뀌면 새 기록이 생기고 지난 기록은 그대로다', () {
