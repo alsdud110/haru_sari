@@ -271,13 +271,13 @@ end $$;
 
 revoke all on function public.grant_welcome_gift() from public, anon, authenticated;
 
--- kind 를 이벤트마다 새로 정하면 한 사람에 한 번만 생긴다. 앱을 켜면 팝업이 뜨고 [받기]를 누르면 들어온다.
+drop trigger if exists on_auth_user_welcome on auth.users;
 create trigger on_auth_user_welcome
   after insert on auth.users
   for each row execute function public.grant_welcome_gift();
 
 -- ───────── 이벤트 선물 예시 (필요할 때 SQL 편집기에서) ─────────
--- kind 를 이벤트마다 새로 정하면 한 사람에 한 번만 간다. 앱을 켜면 팝업으로 알려 준다.
+-- kind 를 이벤트마다 새로 정하면 한 사람에 한 번만 생긴다. 앱을 켜면 팝업이 뜨고 [받기]를 누르면 들어온다.
 --
 -- select public._grant_notice(user_id, 'event_2027_newyear', '새해 선물이 도착했어요!',
 --          E'올해도 하루하루 잘 살아 봐요.', 100)
