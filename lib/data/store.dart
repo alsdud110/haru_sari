@@ -71,6 +71,15 @@ String userPrefix(String uid) => 'u/$uid/';
 /// [okStored]: 샀지만 방에 빈 자리가 없어 보관함에 넣음 (buy의 결과로만 나온다)
 enum BuyResult { ok, okStored, alreadyOwned, levelTooLow, notEnoughCoins, notForSale }
 
+enum CopyStatus { ok, tooMany, noRoom, notCopyable }
+
+/// 하나 더 놓기 결과. 놓았으면 [key]가 새 배치 키다.
+class CopyResult {
+  const CopyResult(this.status, [this.key]);
+  final CopyStatus status;
+  final String? key;
+}
+
 /// 앱 전체 상태. 루틴·하루 기록·프로필(경험치/코인/방/옷/배지)을 저장한다.
 const _catalogItem = itemById;
 
@@ -654,6 +663,12 @@ class AppState extends ChangeNotifier {
     switch (item.kind) {
       case ItemKind.furniture:
         final r = room;
+        // 하나 더 놓은 것들도 함께 뺀다 (보관함에는 원래 하나만 있다)
+        for (final k in r.keysOf(item.id)) {
+          if (k == item.id) continue;
+          r.floor.remove(k);
+          r.wall.remove(k);
+        }
         if (r.floor.remove(item.id) case final p?) r.lastFloor[item.id] = p;
         if (r.wall.remove(item.id) case final p?) r.lastWall[item.id] = p;
         if (r.wallSurface == item.id) r.wallSurface = null;
@@ -686,7 +701,11 @@ class AppState extends ChangeNotifier {
   /// 보관함: 갖고 있지만 쓰지 않는 것
   List<ShopItem> get storedItems => ownedItems.where((i) => !isInUse(i)).toList();
 
-  List<ShopItem> get placedFurniture => room.ids.map(itemById).nonNulls.toList();
+  /// 방에 놓인 가구 (같은 가구를 여러 개 놓았어도 한 번만)
+  List<ShopItem> get placedFurniture => {for (final k in room.ids) placedIdOf(k)}.map(itemById).nonNulls.toList();
+
+  /// [id] 가구가 방에 놓인 개수
+  int placedCount(String id) => room.keysOf(placedIdOf(id)).length;
 
   /// 기존 정면 2D 방(대체 그림)용: 자리마다 하나씩. 같은 자리 가구가 여럿이면 먼저 놓인 것.
   Map<RoomSlot, ShopItem> get legacyPlacedView {
@@ -698,6 +717,55 @@ class AppState extends ChangeNotifier {
   }
 
   // ───────── 방 꾸미기 (편집 화면) ─────────
+
+  /// 방에 놓인 가구([key])를 하나 더 놓는다. 사지 않고 놓는 개수만 늘어난다 (가구당 [RoomLayout.maxCopies]개까지).
+  /// 벽지·바닥재처럼 방에 하나뿐인 것은 늘릴 수 없다.
+  CopyResult addCopy(String key) {
+    final id = placedIdOf(key);
+    final r = room;
+    final art = manifest[id];
+    if (art == null || !profile.owned.contains(id) || !r.keysOf(id).contains(key)) return const CopyResult(CopyStatus.notCopyable);
+    final next = r.nextCopyKey(id);
+    if (next == null) return const CopyResult(CopyStatus.tooMany);
+    switch (art.layer) {
+      case ArtLayer.wall:
+        final spot = occupancy.findWallSpot(r, next);
+        if (spot == null) return const CopyResult(CopyStatus.noRoom);
+        r.wall[next] = spot;
+      case ArtLayer.object || ArtLayer.floorDecor:
+        final spot = occupancy.findFloorSpot(r, next);
+        if (spot == null) return const CopyResult(CopyStatus.noRoom);
+        r.floor[next] = spot;
+        r.minimi = occupancy.minimiSpot(r, r.minimi);
+      case ArtLayer.surface || ArtLayer.character:
+        return const CopyResult(CopyStatus.notCopyable);
+    }
+    _commit();
+    return CopyResult(CopyStatus.ok, next);
+  }
+
+  /// 방에서 [key] 하나만 뺀다. 같은 가구가 더 남아 있으면 true (보관함에 가지 않는다).
+  /// 원래 것을 빼면 남은 것 중 하나가 원래 키를 이어받는다 (원래 키는 늘 방에 있게 한다).
+  bool removeOne(String key) {
+    final id = placedIdOf(key);
+    final r = room;
+    final others = r.keysOf(id)..remove(key);
+    if (others.isEmpty) {
+      final item = itemById(id);
+      if (item != null) putAway(item);
+      return false;
+    }
+    if (key == id) {
+      final heir = others.first;
+      if (r.floor.remove(heir) case final p?) r.floor[id] = p;
+      if (r.wall.remove(heir) case final p?) r.wall[id] = p;
+    } else {
+      r.floor.remove(key);
+      r.wall.remove(key);
+    }
+    _commit();
+    return true;
+  }
 
   /// 바닥 가구 옮기기·회전. 놓을 수 없으면 그대로 두고 이유를 돌려준다.
   PlaceCheck moveFloor(String id, FloorPos to) {

@@ -125,7 +125,11 @@ class PixelManifest {
   static const manifestPath = 'assets/pixel/manifest.json';
 
   /// 색을 고른 가구('id~색')는 원래 가구의 그림 정보를 쓴다.
-  ItemArt? operator [](String id) => items[id] ?? items[id.split('~').first];
+  /// 같은 가구를 하나 더 놓은 배치 키('id@2')도 원래 가구의 그림 정보를 쓴다.
+  ItemArt? operator [](String id) {
+    final k = id.split('@').first;
+    return items[k] ?? items[k.split('~').first];
+  }
 
   factory PixelManifest.parse(String source) {
     final j = jsonDecode(source) as Map<String, dynamic>;

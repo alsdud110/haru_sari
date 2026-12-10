@@ -9,6 +9,7 @@ import 'app.dart';
 import 'config.dart';
 import 'data/admob_ads.dart';
 import 'data/app_update.dart';
+import 'data/dev_gift_remote.dart';
 import 'data/home_widgets.dart';
 import 'data/kakao_share.dart';
 import 'ui/friends/dev_kakao_preview.dart';
@@ -19,6 +20,9 @@ import 'data/supabase_remote.dart';
 import 'room/manifest.dart';
 import 'ui/licenses.dart';
 import 'ui/routine_icon.dart';
+
+const _devGifts = bool.fromEnvironment('DEV_GIFTS');
+const _devRich = bool.fromEnvironment('DEV_RICH');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,7 +45,8 @@ Future<void> main() async {
       reminders: LocalReminders(iconAssetFor: routineIconAsset),
       ads: AdMobRewardAds(),
       manifest: manifest,
-      remoteFor: SupabaseRemote.new,
+      // 개발 빌드: --dart-define=DEV_GIFTS=true / DEV_RICH=true 이면 서버 대역을 쓴다 (lib/data/dev_gift_remote.dart. 출시 빌드에는 없음)
+      remoteFor: kDebugMode && (_devGifts || _devRich) ? (uid) => DevGiftRemote(uid, gifts: _devGifts, rich: _devRich) : SupabaseRemote.new,
       checkUpdate: () => fetchAppUpdate(kv),
       invites: invites,
       homeWidgets: HomeWidgets(),

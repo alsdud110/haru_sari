@@ -105,6 +105,24 @@ class SupabaseRemote implements Remote {
     }
   }
 
+  // supabase/migrations/20261210000000_growth.sql
+
+  @override
+  Future<List<RewardNotice>> rewardNotices() async {
+    final rows = await _c.rpc<List<dynamic>>('pending_reward_notices');
+    return [for (final r in rows) RewardNotice.fromRow((r as Map).cast<String, dynamic>())];
+  }
+
+  @override
+  Future<Wallet> claimRewardNotice(int id) async {
+    try {
+      final rows = await _c.rpc<List<dynamic>>('claim_reward_notice', params: {'p_id': id});
+      return Wallet.fromRow((rows.first as Map).cast<String, dynamic>());
+    } on PostgrestException catch (e) {
+      throw RemoteRejected(e.message);
+    }
+  }
+
   // supabase/migrations/20261115000000_room_shares.sql
 
   @override

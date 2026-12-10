@@ -22,6 +22,7 @@ import 'ui/motion.dart';
 import 'ui/onboarding.dart';
 import 'ui/shell.dart';
 import 'ui/update_prompt.dart';
+import 'ui/reward_notice.dart';
 import 'ui/xmas_notice.dart';
 
 /// 위젯 트리 어디서나 AppState를 꺼내 쓰고, 바뀌면 다시 그린다.
@@ -263,7 +264,7 @@ class _Gate extends StatelessWidget {
         ? const SetupFlow()
         : s.sync == null
         ? const XmasNotice(child: HomeShell())
-        : const InviteOpener(child: XmasNotice(child: HomeShell()));
+        : const InviteOpener(child: XmasNotice(child: RewardNoticePrompt(child: HomeShell())));
     if (pulling == null) return AnimatedSwitcher(duration: Motion.slow, child: pick());
     // 새 기기: 서버에서 받아오는 동안 첫 설정 화면 대신 잠깐 기다린다.
     return ValueListenableBuilder<bool>(

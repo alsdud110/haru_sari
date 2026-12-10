@@ -61,6 +61,7 @@ class AssetRegistry extends ChangeNotifier {
 
   /// 그 아이템·방향에 쓸 스프라이트. 없으면 null (대체 그림).
   LoadedSprite? sprite(String id, Rot r) {
+    id = placedIdOf(id); // 하나 더 놓은 가구('id@2')는 원래 그림을 같이 쓴다
     final art = manifest[id];
     if (art == null) return null;
     final s = _sprites[_key(id, r)];
@@ -101,12 +102,12 @@ class AssetRegistry extends ChangeNotifier {
   }
 
   /// 벽 장식 그림 (왼쪽 벽 기울기로 그린 한 장). 오른쪽 벽에서는 그리는 쪽이 좌우로 뒤집는다. 없으면 null.
-  LoadedSprite? wallSprite(String id) => _sprites['$id#wall'];
+  LoadedSprite? wallSprite(String id) => _sprites['${placedIdOf(id)}#wall'];
 
   /// 방에 있는 아이템들의 이미지를 미리 읽는다. 한 번 시도한 것은 다시 읽지 않는다.
   Future<void> preload(Iterable<String> ids) async {
     var changed = false;
-    for (final id in ids) {
+    for (final id in {for (final k in ids) placedIdOf(k)}) {
       final art = manifest[id];
       if (art != null && art.layer == ArtLayer.wall && art.path != null) {
         if (_tried.add('$id#wall')) {

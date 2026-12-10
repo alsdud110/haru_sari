@@ -70,6 +70,28 @@ class RoomLayout {
 
   Iterable<String> get ids => [...floor.keys, ...wall.keys, ?wallSurface, ?floorSurface];
 
+  /// 같은 가구는 4개까지 놓는다 (원래 하나 + 하나 더 3번).
+  static const maxCopies = 4;
+
+  /// 배치 키에서 가구 id ('chair_wood@2' → 'chair_wood')
+  static String itemOf(String key) => key.split('@').first;
+
+  /// [id] 가구가 방에 놓인 배치 키들. 원래 키([id])가 먼저다.
+  List<String> keysOf(String id) =>
+      [...floor.keys, ...wall.keys].where((k) => itemOf(k) == id).toList()..sort((a, b) => a == id ? -1 : (b == id ? 1 : a.compareTo(b)));
+
+  /// 방에 놓인 가구 종류 수 (하나 더 놓은 것은 세지 않는다. 배지 '제법 내 방'에 쓴다)
+  int get kinds => {for (final k in ids) itemOf(k)}.length;
+
+  /// [id] 가구를 하나 더 놓을 때 쓸 배치 키. 이미 [maxCopies]개면 null.
+  String? nextCopyKey(String id) {
+    if (keysOf(id).length >= maxCopies) return null;
+    for (var n = 2; ; n++) {
+      final k = '$id@$n';
+      if (!floor.containsKey(k) && !wall.containsKey(k)) return k;
+    }
+  }
+
   Map<String, dynamic> toJson() => {
         'v': version,
         'floor': floor.map((k, v) => MapEntry(k, v.toJson())),
