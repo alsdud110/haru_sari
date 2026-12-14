@@ -486,6 +486,20 @@ class AlarmSettingsScreen extends StatelessWidget {
                     if (picked != null) s.updateAlarms(a..dayEndMinute = picked);
                   },
                 ),
+                Divider(height: 1, color: AppColors.line),
+                SwitchListTile.adaptive(
+                  key: const Key('alarm-parcel'),
+                  title: const Text('아침 택배 알림'),
+                  subtitle: const Text('아침 8시, 문 앞에 택배가 오면 알려드려요'),
+                  value: a.parcel,
+                  activeThumbColor: AppColors.primary,
+                  onChanged: enabled
+                      ? (v) async {
+                          if (v) await s.reminders.requestPermission();
+                          s.updateAlarms(a..parcel = v);
+                        }
+                      : null,
+                ),
               ],
             ),
           ),

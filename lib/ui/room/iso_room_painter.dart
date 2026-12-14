@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
@@ -7,6 +9,7 @@ import '../../room/manifest.dart';
 import '../../room/palette.dart';
 import '../../room/registry.dart';
 import '../../room/scene.dart';
+import '../ambience.dart' show DayPhase;
 import 'iso_boxes.dart';
 import 'room_painter.dart';
 import 'surfaces.dart';
@@ -37,6 +40,7 @@ class IsoRoomPainter extends CustomPainter {
     this.selected,
     this.ghost,
     this.repaintKey = 0,
+    this.phase,
   });
 
   final RoomLayout layout;
@@ -51,6 +55,9 @@ class IsoRoomPainter extends CustomPainter {
   /// 애니메이션 프레임 등 바뀔 때 다시 그리기 위한 값
   final int repaintKey;
 
+  /// 하루의 때. 주면 창으로 들어온 햇빛을 바닥에 깐다 (밤에는 없음).
+  final DayPhase? phase;
+
   static final _sprite = Paint()..filterQuality = FilterQuality.none;
 
   @override
@@ -60,6 +67,7 @@ class IsoRoomPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & IsoGrid.canvas);
     _walls(canvas);
     _floor(canvas);
+    _sunlight(canvas);
     for (final e in scene.entries) {
       final isGhost = ghost?.id == e.id;
       if (e.kind == EntryKind.object || e.kind == EntryKind.minimi) _shadow(canvas, e);
@@ -217,13 +225,14 @@ class IsoRoomPainter extends CustomPainter {
     if (s != null) {
       final src = Rect.fromLTWH(0, 0, s.image.width.toDouble(), s.image.height.toDouble());
       if (onLeft) {
-        c.drawImageRect(s.image, src, box, _sprite);
+        _wallSprite(c, s.image, src, box);
       } else {
+        // 뒤집으면 두께·그림자 방향도 함께 뒤집혀 오른쪽 벽에 맞는다
         c.save();
         c.translate(box.center.dx, 0);
         c.scale(-1, 1);
         c.translate(-box.center.dx, 0);
-        c.drawImageRect(s.image, src, box, _sprite);
+        _wallSprite(c, s.image, src, box);
         c.restore();
       }
       return;
@@ -241,6 +250,73 @@ class IsoRoomPainter extends CustomPainter {
     c.restore();
   }
 
+  // ───────── 창으로 들어온 햇빛 ─────────
+  // 창 너비만큼, 벽에서 방 안쪽으로 비스듬히 바닥에 떨어진 빛 조각. 창살 자리는 비워 네 칸으로 나눈다.
+  static Color? sunColor(DayPhase? p) => switch (p) {
+        DayPhase.morning => const Color(0x66FFF1C4),
+        DayPhase.day => const Color(0x59FFFFFF),
+        DayPhase.evening => const Color(0x59FFC9A0),
+        DayPhase.night || null => null,
+      };
+
+  void _sunlight(Canvas c) {
+    final color = sunColor(phase);
+    if (color == null) return;
+    final paint = Paint()
+      ..color = color
+      ..isAntiAlias = false;
+    for (final e in scene.entries) {
+      if (e.kind != EntryKind.wall || itemById(e.id)?.slot != RoomSlot.window) continue;
+      final pos = layout.wall[e.id];
+      final art = manifest[e.id];
+      if (pos == null || art == null) continue;
+      // 벽에서 떨어진 거리 a, 벽을 따라 b (왼쪽 벽: a=gx, b=gy / 오른쪽 벽: 반대)
+      Offset at(double a, double b) {
+        final p = pos.left ? IsoGrid.toCanvas(a.clamp(0, IsoGrid.size), b.clamp(0, IsoGrid.size)) : IsoGrid.toCanvas(b.clamp(0, IsoGrid.size), a.clamp(0, IsoGrid.size));
+        return Offset(p.dx.roundToDouble(), p.dy.roundToDouble());
+      }
+
+      final b0 = pos.u + 0.15, b1 = pos.u + art.span - 0.15;
+      // 높이 걸린 창일수록 빛이 벽에서 멀리 떨어진다
+      final a0 = 0.15 + pos.z / 128, a1 = a0 + 1.0 + art.height / 64;
+      const gap = 0.06, slant = 0.5; // 창살 틈, 먼 쪽이 벽을 따라 밀리는 정도
+      final am = (a0 + a1) / 2, bm = (b0 + b1) / 2;
+      for (final (p0, p1) in [(a0, am - gap), (am + gap, a1)]) {
+        for (final (q0, q1) in [(b0, bm - gap), (bm + gap, b1)]) {
+          final s0 = slant * (p0 - a0) / (a1 - a0), s1 = slant * (p1 - a0) / (a1 - a0);
+          c.drawPath(Path()..addPolygon([at(p0, q0 + s0), at(p0, q1 + s0), at(p1, q1 + s1), at(p1, q0 + s1)], true), paint);
+        }
+      }
+    }
+  }
+
+  // ───────── 벽 아이템 입체감 ─────────
+  // 벽 아이템 그림은 벽에 붙인 평면 한 장이라 종이처럼 보인다. 그릴 때 두 가지를 덧그린다 (왼쪽 벽 기준. 오른쪽 벽은 뒤집어 그린다).
+  // 1) 벽 그림자: 그림 모양 그대로, 오른쪽 아래로 조금 비켜 옅게 → 벽에서 떨어져 보인다
+  // 2) 두께: 그림을 벽 쪽(왼쪽 위, 벽면에 수직인 방향의 반대)으로 한 칸씩 어둡게 겹쳐 → 위·왼쪽 옆면이 보인다
+  //    왼쪽 벽의 바깥 방향은 화면에서 (+2, +1) 기울기라, 벽 쪽으로 1칸이면 (-1, 0), 2칸이면 (-2, -1).
+  static const _wallDepth = [Offset(-2, -1), Offset(-1, 0)];
+  static const _wallShadowAt = Offset(1, 3);
+  static final _wallShadow = Paint()
+    ..filterQuality = FilterQuality.none
+    ..colorFilter = const ColorFilter.mode(Color(0x2E3B2416), BlendMode.srcIn);
+  static final _wallSide = Paint()
+    ..filterQuality = FilterQuality.none
+    ..colorFilter = const ColorFilter.matrix(<double>[
+      0.62, 0, 0, 0, 0, //
+      0, 0.58, 0, 0, 0, //
+      0, 0, 0.55, 0, 0, //
+      0, 0, 0, 1, 0,
+    ]);
+
+  void _wallSprite(Canvas c, ui.Image img, Rect src, Rect box) {
+    c.drawImageRect(img, src, box.shift(_wallShadowAt), _wallShadow);
+    for (final d in _wallDepth) {
+      c.drawImageRect(img, src, box.shift(d), _wallSide);
+    }
+    c.drawImageRect(img, src, box, _sprite);
+  }
+
   @override
   bool shouldRepaint(IsoRoomPainter old) =>
       old.layout != layout ||
@@ -250,5 +326,6 @@ class IsoRoomPainter extends CustomPainter {
       old.ghost?.ok != ghost?.ok ||
       old.editing != editing ||
       old.repaintKey != repaintKey ||
+      old.phase != phase ||
       old.registry != registry;
 }

@@ -244,8 +244,6 @@ class _RoomEditorScreenState extends State<RoomEditorScreen> with TickerProvider
         HapticFeedback.lightImpact();
         _puff(r.key!);
         setState(() => _selected = r.key);
-      case CopyStatus.tooMany:
-        showAppToast(context, '같은 가구는 ${RoomLayout.maxCopies}개까지 놓을 수 있어요');
       case CopyStatus.noRoom:
         showAppToast(context, '방에 빈 자리가 없어요. 다른 가구를 보관함에 넣어 주세요');
       case CopyStatus.notCopyable:

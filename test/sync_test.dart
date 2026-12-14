@@ -162,6 +162,36 @@ class FakeServer implements Remote {
     return wallet;
   }
 
+  /// 아침 택배 (supabase/migrations/20261214000000_morning_parcel.sql 와 같은 규칙: 하루 한 상자, 같은 날 다시 열면 그때 내용)
+  final parcels = <String, ({String? item, int coins})>{};
+
+  /// 다음 상자에 넣을 것 (null 이면 코인 [parcelCoins])
+  String? parcelItem;
+  int parcelCoins = 15;
+
+  /// 이 날짜까지는 가입한 날로 본다 ('too_early')
+  String? joinedDay;
+
+  @override
+  Future<ParcelReply> openParcel(String day) async {
+    _net();
+    calls.add('parcel $day');
+    final old = parcels[day];
+    if (old != null) return ParcelReply(status: ParcelStatus.again, itemId: old.item, coins: old.coins, wallet: wallet);
+    if (joinedDay != null && day.compareTo(joinedDay!) <= 0) {
+      return ParcelReply(status: ParcelStatus.tooEarly, wallet: wallet);
+    }
+    final item = parcelItem;
+    if (item != null) {
+      purchases.add(item);
+      parcels[day] = (item: item, coins: 0);
+      return ParcelReply(status: ParcelStatus.opened, itemId: item, wallet: wallet);
+    }
+    coins += parcelCoins;
+    parcels[day] = (item: null, coins: parcelCoins);
+    return ParcelReply(status: ParcelStatus.opened, coins: parcelCoins, wallet: wallet);
+  }
+
   /// 크리스마스 출석을 받은 날 (supabase/migrations/20261201000000_xmas_season.sql 와 같은 규칙: 하루 한 번)
   final xmasDays = <String>{};
 
