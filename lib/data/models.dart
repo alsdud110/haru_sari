@@ -292,7 +292,13 @@ class Minimi {
 
 /// 알림 설정. 미완료를 재촉하는 알림은 두지 않는다 (PRD 원칙).
 class AlarmSettings {
-  AlarmSettings({this.allOn = true, this.routineStart = true, this.dayEnd = false, this.dayEndMinute = 22 * 60});
+  AlarmSettings({
+    this.allOn = true,
+    this.routineStart = true,
+    this.dayEnd = false,
+    this.dayEndMinute = 22 * 60,
+    this.parcel = false,
+  });
 
   /// 앱 알림 전체
   bool allOn;
@@ -304,11 +310,16 @@ class AlarmSettings {
   bool dayEnd;
   int dayEndMinute;
 
+  /// 아침 택배 알림 ([parcelMinute]). 기본은 꺼 둔다 — 루틴 알림이 많은 사람에게 하나 더 얹지 않는다.
+  bool parcel;
+  static const parcelMinute = 8 * 60;
+
   Map<String, dynamic> toJson() => {
     'allOn': allOn,
     'routineStart': routineStart,
     'dayEnd': dayEnd,
     'dayEndMinute': dayEndMinute,
+    if (parcel) 'parcel': parcel,
   };
 
   factory AlarmSettings.fromJson(Map<String, dynamic> j) => AlarmSettings(
@@ -316,6 +327,7 @@ class AlarmSettings {
     routineStart: j['routineStart'] as bool? ?? true,
     dayEnd: j['dayEnd'] as bool? ?? false,
     dayEndMinute: j['dayEndMinute'] as int? ?? 22 * 60,
+    parcel: j['parcel'] as bool? ?? false,
   );
 }
 
@@ -342,6 +354,7 @@ class Profile {
     this.adCount = 0,
     Set<String>? xmasDays,
     Set<String>? notices,
+    this.parcelDay,
   }) : xmasDays = xmasDays ?? {},
        notices = notices ?? {},
        itemColors = itemColors ?? {},
@@ -400,6 +413,9 @@ class Profile {
   /// 한 번 보여 준 안내 팝업 (계정마다 한 번. 예: 'xmas_open', 'xmas_last')
   Set<String> notices;
 
+  /// 아침 택배를 마지막으로 연 날(yyyy-MM-dd). 오늘이면 내일 아침까지 상자가 없다.
+  String? parcelDay;
+
   Map<String, dynamic> toJson() => {
     'name': name,
     'xp': xp,
@@ -422,6 +438,7 @@ class Profile {
     if (adDay != null) 'adCount': adCount,
     if (xmasDays.isNotEmpty) 'xmasDays': (xmasDays.toList()..sort()),
     if (notices.isNotEmpty) 'notices': (notices.toList()..sort()),
+    if (parcelDay != null) 'parcelDay': parcelDay,
   };
 
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(
@@ -440,6 +457,7 @@ class Profile {
     adCount: j['adCount'] as int? ?? 0,
     xmasDays: ((j['xmasDays'] as List?) ?? []).cast<String>().toSet(),
     notices: ((j['notices'] as List?) ?? []).cast<String>().toSet(),
+    parcelDay: j['parcelDay'] as String?,
     owned: ((j['owned'] as List?) ?? []).cast<String>().toSet(),
     placed: ((j['placed'] as Map?) ?? {}).cast<String, String>(),
     badges: ((j['badges'] as Map?) ?? {}).cast<String, String>(),

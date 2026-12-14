@@ -123,6 +123,18 @@ class SupabaseRemote implements Remote {
     }
   }
 
+  // supabase/migrations/20261214000000_morning_parcel.sql
+
+  @override
+  Future<ParcelReply> openParcel(String day) async {
+    try {
+      final rows = await _c.rpc<List<dynamic>>('open_parcel', params: {'p_day': day});
+      return ParcelReply.fromRow((rows.first as Map).cast<String, dynamic>());
+    } on PostgrestException catch (e) {
+      throw RemoteRejected(e.message);
+    }
+  }
+
   // supabase/migrations/20261115000000_room_shares.sql
 
   @override

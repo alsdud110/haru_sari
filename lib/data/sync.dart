@@ -82,6 +82,42 @@ class RewardNotice {
   );
 }
 
+/// 아침 택배 열기 결과 (supabase/migrations/20261214000000_morning_parcel.sql open_parcel).
+enum ParcelStatus {
+  /// 이번에 열었다
+  opened,
+
+  /// 그날 상자는 이미 열었다 (다른 기기 등). 그때 내용을 다시 돌려준다
+  again,
+
+  /// 가입한 날이라 아직 오지 않았다
+  tooEarly,
+}
+
+class ParcelReply {
+  const ParcelReply({required this.status, this.itemId, this.coins = 0, required this.wallet});
+  final ParcelStatus status;
+
+  /// 들어 있던 아이템 (코인 상자면 null)
+  final String? itemId;
+
+  /// 들어 있던 코인 (아이템 상자면 0)
+  final int coins;
+  final Wallet wallet;
+
+  factory ParcelReply.fromRow(Map<String, dynamic> r) => ParcelReply(
+    status: switch (r['status']) {
+      'opened' => ParcelStatus.opened,
+      'again' => ParcelStatus.again,
+      'too_early' => ParcelStatus.tooEarly,
+      final s => throw RemoteRejected('unknown parcel status: $s'),
+    },
+    itemId: r['item_id'] as String?,
+    coins: (r['gained_coins'] as num?)?.toInt() ?? 0,
+    wallet: Wallet.fromRow(r),
+  );
+}
+
 /// 서버가 요청을 받았지만 처리하지 못했다 (함수가 없거나 값이 맞지 않음). 다시 보내도 같으므로 버린다.
 /// 연결이 끊긴 것과는 다르다 — 그때는 다른 예외가 나고, 요청을 남겨 두었다가 다시 보낸다.
 class RemoteRejected implements Exception {
@@ -118,6 +154,10 @@ abstract class Remote {
   /// 선물 [받기]. 서버가 한 번만 코인을 넣고(이미 받았으면 넣지 않음) 지금 지갑을 돌려준다.
   /// 내 선물이 아니거나 없으면 [RemoteRejected].
   Future<Wallet> claimRewardNotice(int id);
+
+  /// 아침 택배 열기 ([day] 는 기기 날짜). 하루 한 번만 지급하고, 같은 날 다시 부르면 그때 내용을 돌려준다.
+  /// 날짜가 범위를 벗어나면 [RemoteRejected].
+  Future<ParcelReply> openParcel(String day);
 
   /// 내 방이 방문 공개 상태인지.
   Future<bool> roomPublic();
@@ -296,6 +336,20 @@ class SyncEngine {
     } else {
       _kick();
     }
+  }
+
+  /// 아침 택배 열기. 선물 [받기]처럼 바로 서버에 묻는다 (오프라인이면 예외 → 상자는 그대로 남는다).
+  /// 지갑은 보낼 요청이 없을 때만 서버 값으로 맞춘다 ([claimGift] 와 같은 이유).
+  Future<ParcelReply> openParcel(String day) async {
+    final r = await _remote.openParcel(day);
+    if (_disposed) return r;
+    _s.applyParcel(r, day);
+    if (_pending.isEmpty) {
+      _s.applyWallet(r.wallet);
+    } else {
+      _kick();
+    }
+    return r;
   }
 
   void dispose() {

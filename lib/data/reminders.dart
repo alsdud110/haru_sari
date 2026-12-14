@@ -15,11 +15,13 @@ import 'models.dart';
 /// [Reminders.sync] 의 doneToday: 오늘 이미 한 루틴 id. 그 루틴의 오늘 알림은 울리지 않는다.
 abstract class Reminders {
   /// [friendAlarms]: 알림을 켠 친구 루틴 (2단계). 내 알림을 다 건 뒤 남은 자리에만 건다 ([maxScheduled]).
+  /// [parcelOpenedToday]: 오늘 아침 택배를 이미 열었으면 오늘 택배 알림은 울리지 않는다.
   Future<void> sync({
     required List<Routine> routines,
     required AlarmSettings settings,
     Set<String> doneToday = const {},
     List<FriendAlarm> friendAlarms = const [],
+    bool parcelOpenedToday = false,
   });
   Future<void> clear();
   Future<bool> requestPermission();
@@ -32,6 +34,7 @@ class NoReminders implements Reminders {
     required AlarmSettings settings,
     Set<String> doneToday = const {},
     List<FriendAlarm> friendAlarms = const [],
+    bool parcelOpenedToday = false,
   }) async {}
   @override
   Future<void> clear() async {}
@@ -46,6 +49,22 @@ String routineAlarmBody(Routine r) => '${r.name}, 할 수 있을 때 해봐요.'
 /// 글 앞의 💌는 폰 기본 이모지다 (알림 글에는 그림을 넣을 수 없다). 앱 그림은 알림 옆에 따로 붙는다.
 const dayEndTitle = '💌 오늘 하루도 수고했어요';
 const dayEndBody = '잠깐 오늘을 돌아볼까요? 한 개만 했어도 충분해요.';
+
+/// 아침 택배 알림 (parcel.dart). 기본은 꺼져 있고, 켠 사람에게만 아침 한 번.
+const parcelAlarmTitle = '📦 문 앞에 택배가 와 있어요';
+const parcelAlarmBody = '오늘은 뭐가 들었을까요? 열어 봐요.';
+
+/// 아침 택배 알림 번호 (루틴 알림 1~[maxScheduled], 친구 알림 [friendAlarmIdBase]~ 와 겹치지 않게)
+const parcelAlarmId = 4999;
+
+/// 아침 택배 알림을 언제, 매일 반복으로 걸지. 오늘 이미 열었으면 오늘 것은 건너뛰고 내일 한 번만 건다
+/// (앱을 켜거나 상자를 열 때마다 다시 걸리므로 그때 매일 반복으로 돌아온다).
+({tz.TZDateTime at, bool daily}) parcelSlot(tz.TZDateTime now, {required bool openedToday}) {
+  final t = nextAt(AlarmSettings.parcelMinute, now);
+  final today = t.year == now.year && t.month == now.month && t.day == now.day;
+  if (!openedToday || !today) return (at: t, daily: true);
+  return (at: tz.TZDateTime(t.location, t.year, t.month, t.day + 1, t.hour, t.minute), daily: false);
+}
 
 /// 친구 루틴 알림 문구 (PLAN_FRIEND_SHARE.md).
 String friendAlarmBody(FriendAlarm a) => '🌱 ${a.nickname}님의 ‘${a.routine.name}’ 시간이에요. 같이 해볼까요?';
@@ -190,6 +209,7 @@ class LocalReminders implements Reminders {
     required AlarmSettings settings,
     Set<String> doneToday = const {},
     List<FriendAlarm> friendAlarms = const [],
+    bool parcelOpenedToday = false,
   }) async {
     try {
       await _init();
@@ -197,8 +217,20 @@ class LocalReminders implements Reminders {
       if (!settings.allOn) return;
       final now = tz.TZDateTime.now(tz.local);
       var id = 1;
-      // 하루 마감 알림 자리를 먼저 빼 둔다
-      var used = settings.dayEnd ? 1 : 0;
+      // 하루 마감·아침 택배 알림 자리를 먼저 빼 둔다
+      var used = (settings.dayEnd ? 1 : 0) + (settings.parcel ? 1 : 0);
+      if (settings.parcel) {
+        final slot = parcelSlot(now, openedToday: parcelOpenedToday);
+        await _plugin.zonedSchedule(
+          id: parcelAlarmId,
+          title: parcelAlarmTitle,
+          body: parcelAlarmBody,
+          scheduledDate: slot.at,
+          notificationDetails: await _details(parcelAlarmId, null, parcelAlarmBody),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          matchDateTimeComponents: slot.daily ? DateTimeComponents.time : null,
+        );
+      }
       if (settings.routineStart) {
         for (final r in routines) {
           if (!r.active || !r.alarmOn || r.minuteOfDay == null) continue;

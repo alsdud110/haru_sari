@@ -12,6 +12,7 @@ import '../room/occupancy.dart';
 import 'catalog.dart';
 import 'season.dart';
 import 'models.dart';
+import 'parcel.dart';
 import 'reminders.dart';
 import 'rewards.dart';
 import 'friends.dart';
@@ -71,7 +72,7 @@ String userPrefix(String uid) => 'u/$uid/';
 /// [okStored]: 샀지만 방에 빈 자리가 없어 보관함에 넣음 (buy의 결과로만 나온다)
 enum BuyResult { ok, okStored, alreadyOwned, levelTooLow, notEnoughCoins, notForSale }
 
-enum CopyStatus { ok, tooMany, noRoom, notCopyable }
+enum CopyStatus { ok, noRoom, notCopyable }
 
 /// 하나 더 놓기 결과. 놓았으면 [key]가 새 배치 키다.
 class CopyResult {
@@ -247,6 +248,35 @@ class AppState extends ChangeNotifier {
     _save();
   }
 
+  // ───────── 아침 택배 (parcel.dart) ─────────
+
+  /// 서버가 "가입한 날이라 아직 이르다"고 답한 날 (기기 날짜와 서버 가입일이 어긋날 때). 앱을 다시 켜면 잊는다.
+  String? _parcelHeld;
+
+  /// 지금 문 앞 상태. 상자 내용은 서버가 정하므로 서버에 붙어 있을 때만 보인다.
+  ParcelView get parcelView => sync == null
+      ? ParcelView.none
+      : ParcelRules.viewOf(
+          now: now,
+          todayKey: todayKey,
+          parcelDay: profile.parcelDay,
+          days: logs.keys,
+          heldDay: _parcelHeld,
+        );
+
+  /// 서버가 연 상자를 받는다 (sync.dart 의 openParcel 이 부른다). 아이템은 보관함에 넣는다 (놓기는 화면에서 고른다).
+  void applyParcel(ParcelReply r, String day) {
+    if (r.status == ParcelStatus.tooEarly) {
+      _parcelHeld = day;
+      notifyListeners();
+      return;
+    }
+    final id = r.itemId;
+    if (id != null && itemById(id) != null && profile.owned.add(id)) profile.acquired.putIfAbsent(id, () => day);
+    profile.parcelDay = day;
+    _commit(resync: profile.alarms.parcel);
+  }
+
   /// 다른 기기에서 산 물건을 보관함에 더한다.
   void addOwned(Set<String> ids) {
     final add = ids.difference(profile.owned).where((id) => itemById(id) != null).toList();
@@ -283,6 +313,7 @@ class AppState extends ChangeNotifier {
           settings: profile.alarms,
           doneToday: todayLog.completed.toSet(),
           friendAlarms: friendAlarms,
+          parcelOpenedToday: profile.parcelDay == todayKey,
         );
       })
       .onError((e, _) => debugPrint('reminder sync failed: $e'));
@@ -320,6 +351,9 @@ class AppState extends ChangeNotifier {
       ..clear()
       ..addAll(picked);
     onboarded = true;
+    // 크리스마스 기간에 가입하면 서버가 크리스마스 선물을 만들어 두고 그 팝업이 한정 상품을 알려 준다.
+    // 그래서 시작 안내는 띄우지 않는다 (마감 알림은 그대로 뜬다).
+    if (XmasSeason.isOn(now)) profile.notices.add('xmas_open');
     _syncToday();
     _commit(resync: true);
   }
@@ -430,11 +464,17 @@ class AppState extends ChangeNotifier {
   /// 정해 둔 시간이 아직 안 된 루틴인지 (시간을 안 정한 루틴은 아니다). 체크 전에 한 번 묻는 데 쓴다.
   bool isBeforeTime(Routine r) => r.minuteOfDay != null && now.hour * 60 + now.minute < r.minuteOfDay!;
 
+  /// 루틴을 끝낸 횟수 (앱을 켠 뒤부터, 저장 안 함). 방의 미니미가 이걸 보고 한 번 기뻐한다.
+  int cheers = 0;
+
   /// 체크/해제. 기준을 처음 넘으면 그날 보상을 돌려준다.
   DailyReward? toggle(String id) {
     final log = todayLog;
     if (!log.scheduled.containsKey(id)) return null;
-    if (!log.completed.remove(id)) log.completed.add(id);
+    if (!log.completed.remove(id)) {
+      log.completed.add(id);
+      cheers++;
+    }
     final reward = _maybeReward(log);
     _maybeXmasBonus(log);
     _commit(resync: _hasAlarm([id])); // 한 루틴의 오늘 알림은 끈다
@@ -444,6 +484,7 @@ class AppState extends ChangeNotifier {
   /// 여러 개 한 번에 완료.
   DailyReward? completeMany(Iterable<String> ids) {
     final log = todayLog;
+    if (ids.any((id) => log.scheduled.containsKey(id) && !log.completed.contains(id))) cheers++;
     log.completed.addAll(ids.where(log.scheduled.containsKey));
     final reward = _maybeReward(log);
     _maybeXmasBonus(log);
@@ -526,9 +567,13 @@ class AppState extends ChangeNotifier {
     sync?.queueXmas(todayKey);
   }
 
+  /// 가입한 날인지 (기록이 오늘 것뿐이거나 없다)
+  bool get isSignupDay => logs.keys.every((k) => k == todayKey);
+
   /// 지금 띄울 크리스마스 안내 ('xmas_soon7'·'xmas_soon5'·'xmas_soon3' 사전 알림, 'xmas_open' 시작 안내, 'xmas_last' 마감 알림). 이미 봤으면 null.
   String? get xmasNotice {
-    if (!onboarded) return null;
+    if (!onboarded || isSignupDay) return null; // 가입한 날은 크리스마스 선물 팝업 하나만
+
     final soon = XmasSeason.soonNotice(now);
     if (soon != null) return profile.notices.contains(soon) ? null : soon;
     if (!XmasSeason.isOn(now)) return null;
@@ -718,7 +763,7 @@ class AppState extends ChangeNotifier {
 
   // ───────── 방 꾸미기 (편집 화면) ─────────
 
-  /// 방에 놓인 가구([key])를 하나 더 놓는다. 사지 않고 놓는 개수만 늘어난다 (가구당 [RoomLayout.maxCopies]개까지).
+  /// 방에 놓인 가구([key])를 하나 더 놓는다. 사지 않고 놓는 개수만 늘어난다 (개수 제한 없이, 방에 자리가 있는 만큼).
   /// 벽지·바닥재처럼 방에 하나뿐인 것은 늘릴 수 없다.
   CopyResult addCopy(String key) {
     final id = placedIdOf(key);
@@ -726,7 +771,6 @@ class AppState extends ChangeNotifier {
     final art = manifest[id];
     if (art == null || !profile.owned.contains(id) || !r.keysOf(id).contains(key)) return const CopyResult(CopyStatus.notCopyable);
     final next = r.nextCopyKey(id);
-    if (next == null) return const CopyResult(CopyStatus.tooMany);
     switch (art.layer) {
       case ArtLayer.wall:
         final spot = occupancy.findWallSpot(r, next);

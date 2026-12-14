@@ -9,7 +9,9 @@ import '../../room/iso.dart';
 import '../../room/layout.dart';
 import '../../room/registry.dart';
 import '../../room/scene.dart';
+import '../ambience.dart' show DayPhase;
 import 'iso_room_painter.dart';
+import 'minimi_cheer.dart';
 import 'minimi_sprite.dart';
 import '../motion.dart' show AppMotion;
 
@@ -113,9 +115,16 @@ class _IsoRoomViewState extends State<IsoRoomView> with TickerProviderStateMixin
 
   // 산책: 가구가 없는 칸을 한 칸씩 아무렇게나 돌아다니고, 가끔 멈춰 쉰다. 저장된 자리는 바꾸지 않는다.
   late final _walk = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+  // 기뻐하기: 루틴을 끝냈거나 미니미를 톡 쳤을 때 두 번 뛴다
+  late final _cheer = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
   static final _rnd = math.Random();
   Timer? _next;
   (int, int)? _at, _prev, _from, _to;
+
+  MinimiBubble? _bubble;
+  DateTime _bubbleUntil = DateTime(0);
+  int _seenCheers = 0;
+  Cheer _how = Cheer.hearts;
 
   @override
   void initState() {
@@ -136,12 +145,33 @@ class _IsoRoomViewState extends State<IsoRoomView> with TickerProviderStateMixin
     return at != null && _free(s, at) ? at : s.room.minimi;
   }
 
+  void _say(MinimiBubble b, Duration d) => setState(() {
+    _bubble = b;
+    _bubbleUntil = DateTime.now().add(d);
+  });
+
+  /// 미니미를 톡 쳤을 때
+  void cheer() {
+    _how = _how.next(_rnd);
+    if (AppMotion.reduced(context)) return _say(_how.bubble, const Duration(seconds: 2));
+    _say(_how.bubble, const Duration(milliseconds: 2200));
+    _cheer.forward(from: 0);
+  }
+
   Future<void> _step() async {
     if (!mounted) return;
     final s = AppScope.read(context);
     // '동작 줄이기'거나 다른 탭에 가려져 있으면 쉬었다가 다시 본다
     final still = AppMotion.reduced(context) || !TickerMode.valuesOf(context).enabled;
     if (still) return _schedule(const Duration(seconds: 2));
+
+    // 루틴을 끝냈으면 먼저 한 번 기뻐한다
+    if (s.cheers > _seenCheers) {
+      _seenCheers = s.cheers;
+      cheer();
+      return _schedule(const Duration(milliseconds: 1600));
+    }
+
     final here = _here(s);
     final (x, y) = here;
     var next = [
@@ -163,12 +193,10 @@ class _IsoRoomViewState extends State<IsoRoomView> with TickerProviderStateMixin
       _at = to;
       _from = _to = null;
     });
-    // 대개 이어서 걷고, 가끔 멈춰 쉰다
-    _schedule(
-      _rnd.nextDouble() < 0.7
-          ? Duration(milliseconds: 150 + _rnd.nextInt(500))
-          : Duration(milliseconds: 2000 + _rnd.nextInt(3000)),
-    );
+    // 대개 이어서 걷고, 가끔 멈춰 쉰다 (쉴 때 가끔 말풍선)
+    if (_rnd.nextDouble() < 0.7) return _schedule(Duration(milliseconds: 150 + _rnd.nextInt(500)));
+    if (_rnd.nextDouble() < 0.25) _say(MinimiBubble.dots, const Duration(milliseconds: 1800));
+    _schedule(Duration(milliseconds: 2000 + _rnd.nextInt(3000)));
   }
 
   @override
@@ -185,8 +213,16 @@ class _IsoRoomViewState extends State<IsoRoomView> with TickerProviderStateMixin
   void dispose() {
     _next?.cancel();
     _walk.dispose();
+    _cheer.dispose();
     _idle.dispose();
     super.dispose();
+  }
+
+  /// 톡 친 곳이 미니미 근처인지 (방 캔버스 좌표)
+  bool _hitsMinimi(AppState s, Offset local) {
+    final p = local / (widget.fit.size.width / IsoGrid.canvasW);
+    final c = IsoGrid.tileCenter(_here(s).$1, _here(s).$2);
+    return Rect.fromLTRB(c.dx - 22, c.dy - 70, c.dx + 22, c.dy + 6).contains(p);
   }
 
   @override
@@ -196,57 +232,86 @@ class _IsoRoomViewState extends State<IsoRoomView> with TickerProviderStateMixin
     final l = s.room;
     return Semantics(
       label: '내 방. 가구 ${l.floor.length + l.wall.length}개',
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_idle.frame, _walk]),
-        builder: (context, _) {
-          final frame = MediaQuery.of(context).disableAnimations ? 0 : _idle.frame.value;
-          final (from, to) = (_from, _to);
-          RoomScene sceneAt((int, int) tile) => tile == l.minimi
-              ? RoomScene.build(l, s.manifest)
-              : RoomScene.build(
-                  RoomLayout(
-                    floor: l.floor,
-                    wall: l.wall,
-                    wallSurface: l.wallSurface,
-                    floorSurface: l.floorSurface,
-                    minimi: tile,
-                  ),
-                  s.manifest,
-                );
-          var scene = sceneAt(_here(s));
-          var draw = minimiDrawer(s.profile, frame: frame, registry: reg);
-          if (from != null && to != null) {
-            // 걷는 중: 앞뒤 순서는 가까운 칸으로 정하고, 그림은 두 칸 사이에 놓는다
-            final t = Curves.easeInOut.transform(_walk.value);
-            final at = t < 0.5 ? from : to;
-            final pos = Offset.lerp(IsoGrid.tileCenter(from.$1, from.$2), IsoGrid.tileCenter(to.$1, to.$2), t)!;
-            final shift = pos - IsoGrid.tileCenter(at.$1, at.$2);
-            final moving = _walk.isAnimating;
-            final dx = IsoGrid.tileCenter(to.$1, to.$2).dx - IsoGrid.tileCenter(from.$1, from.$2).dx;
-            final facing = !moving ? MinimiFacing.front : (dx >= 0 ? MinimiFacing.sideRight : MinimiFacing.sideLeft);
-            scene = sceneAt(at);
-            final base = minimiDrawer(s.profile, frame: frame, registry: reg, facing: facing);
-            // 걸음마다 살짝 통통 튄다
-            final hop = moving ? -(math.sin(_walk.value * math.pi * 3)).abs() * 2 : 0.0;
-            draw = (canvas, rect) {
-              canvas.save();
-              canvas.translate(shift.dx, shift.dy + hop);
-              base(canvas, rect);
-              canvas.restore();
-            };
-          }
-          return CustomPaint(
-            size: widget.fit.size,
-            painter: IsoRoomPainter(
-              layout: l,
-              scene: scene,
-              manifest: s.manifest,
-              registry: reg,
-              drawMinimi: draw,
-              repaintKey: frame * 1000 + (_walk.value * 999).round(),
-            ),
-          );
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTapUp: (d) {
+          if (_hitsMinimi(s, d.localPosition)) cheer();
         },
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_idle.frame, _walk, _cheer]),
+          builder: (context, _) {
+            final frame = MediaQuery.of(context).disableAnimations ? 0 : _idle.frame.value;
+            final (from, to) = (_from, _to);
+            RoomScene sceneAt((int, int) tile) => tile == l.minimi
+                ? RoomScene.build(l, s.manifest)
+                : RoomScene.build(
+                    RoomLayout(
+                      floor: l.floor,
+                      wall: l.wall,
+                      wallSurface: l.wallSurface,
+                      floorSurface: l.floorSurface,
+                      minimi: tile,
+                    ),
+                    s.manifest,
+                  );
+            var scene = sceneAt(_here(s));
+            var shift = Offset.zero;
+            var facing = MinimiFacing.front;
+            var lift = 0.0;
+            if (from != null && to != null) {
+              // 걷는 중: 앞뒤 순서는 가까운 칸으로 정하고, 그림은 두 칸 사이에 놓는다
+              final t = Curves.easeInOut.transform(_walk.value);
+              final at = t < 0.5 ? from : to;
+              final pos = Offset.lerp(IsoGrid.tileCenter(from.$1, from.$2), IsoGrid.tileCenter(to.$1, to.$2), t)!;
+              shift = pos - IsoGrid.tileCenter(at.$1, at.$2);
+              final moving = _walk.isAnimating;
+              final dx = IsoGrid.tileCenter(to.$1, to.$2).dx - IsoGrid.tileCenter(from.$1, from.$2).dx;
+              facing = !moving ? MinimiFacing.front : (dx >= 0 ? MinimiFacing.sideRight : MinimiFacing.sideLeft);
+              scene = sceneAt(at);
+              // 걸음마다 살짝 통통 튄다
+              if (moving) lift = (math.sin(_walk.value * math.pi * 3)).abs() * 2;
+            }
+            if (_cheer.isAnimating) {
+              final (sway, up) = _how.motion(_cheer.value);
+              shift += Offset(sway, 0);
+              lift += up;
+              facing = _how.facing(_cheer.value) ?? facing;
+            }
+            final base = minimiDrawer(s.profile, frame: frame, registry: reg, facing: facing);
+            final bubble = DateTime.now().isBefore(_bubbleUntil) ? _bubble : null;
+            void draw(Canvas canvas, Rect rect) {
+              canvas.save();
+              canvas.translate(shift.dx, shift.dy - lift);
+              base(canvas, rect);
+              if (bubble != null) {
+                // 머리(프레임 y 12) 위 오른쪽, 홀수 프레임에 1px 둥실
+                final float = frame.isOdd ? 1.0 : 0.0;
+                drawMinimiBubble(
+                  canvas,
+                  Offset(
+                    (rect.center.dx + 6).roundToDouble(),
+                    (rect.top + 12 - MinimiBubble.size.height - float).roundToDouble(),
+                  ),
+                  bubble,
+                );
+              }
+              canvas.restore();
+            }
+
+            return CustomPaint(
+              size: widget.fit.size,
+              painter: IsoRoomPainter(
+                layout: l,
+                scene: scene,
+                manifest: s.manifest,
+                registry: reg,
+                drawMinimi: draw,
+                repaintKey: Object.hash(frame, _walk.value, _cheer.value, bubble),
+                phase: DayPhase.of(s.now),
+              ),
+            );
+          },
+        ),
       ),
     );
   }

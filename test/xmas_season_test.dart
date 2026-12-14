@@ -93,6 +93,19 @@ void main() {
       expect(s.profile.xmasDays.length, 2);
     });
 
+    test('기간 중 가입: 가입한 날은 안내 없음(선물 팝업만), 시작 안내는 끝까지 안 뜨고 마감 알림만 뜬다', () {
+      var t = kst(2026, 12, 16, 15);
+      final n = AppState(MemoryKeyValue(), clock: () => t, manifest: manifest)
+        ..finishOnboarding(minimi: const Minimi(), picked: [Routine(id: 'a', name: 'a', emoji: '✨')]);
+      expect(n.isSignupDay, isTrue);
+      expect(n.xmasNotice, isNull);
+      t = kst(2026, 12, 17, 9);
+      expect(n.isSignupDay, isFalse);
+      expect(n.xmasNotice, isNull);
+      t = kst(2027, 1, 7, 9);
+      expect(n.xmasNotice, 'xmas_last');
+    });
+
     test('안내: 시작 안내 한 번, 마감 3일 전부터 마감 알림 한 번', () {
       s.markNotice('xmas_soon3');
       expect(s.xmasNotice, isNull);
@@ -128,11 +141,14 @@ void main() {
       s.markNotice('xmas_soon3');
       now = kst(2026, 12, 9, 23, 59);
       expect(s.xmasNotice, isNull);
-      now = kst(2026, 12, 10);
+      now = kst(2026, 12, 10, 9);
       expect(s.xmasNotice, 'xmas_open');
 
-      final late = AppState(MemoryKeyValue(), clock: () => kst(2026, 12, 8, 9), manifest: manifest)
+      var lateNow = kst(2026, 12, 8, 9);
+      final late = AppState(MemoryKeyValue(), clock: () => lateNow, manifest: manifest)
         ..finishOnboarding(minimi: const Minimi(), picked: [Routine(id: 'a', name: 'a', emoji: '✨')]);
+      expect(late.xmasNotice, isNull, reason: '가입한 날은 띄우지 않는다');
+      lateNow = kst(2026, 12, 9, 9);
       expect(late.xmasNotice, 'xmas_soon3');
       late.markNotice('xmas_soon3');
       expect(late.xmasNotice, isNull);

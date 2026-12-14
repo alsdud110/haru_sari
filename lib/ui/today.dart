@@ -10,7 +10,9 @@ import '../data/models.dart';
 import '../data/rewards.dart';
 import '../theme/tokens.dart';
 import 'motion.dart';
+import 'parcel.dart';
 import 'records.dart';
+import 'room/minimi_cheer.dart';
 import 'room/room_painter.dart';
 import 'routines.dart';
 import 'settings.dart';
@@ -161,6 +163,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           child: _Summary(done: log.done, total: log.total, rewarded: log.rewarded),
                         ),
                         const SizedBox(height: Space.xl),
+                        const ParcelEntry(),
                         if (list.isNotEmpty)
                           Row(
                             children: [
@@ -801,7 +804,7 @@ Future<void> showLevelUp(BuildContext context, DailyReward r) {
   );
 }
 
-/// 오늘 화면의 미니미. 루틴을 체크하면 폴짝 뛰며 하트를 띄우고,
+/// 오늘 화면의 미니미. 루틴을 체크하거나 톡 치면 기뻐하는 모습 다섯 가지 중 하나를 랜덤으로 보이고,
 /// 아직 하나도 안 했으면 꾸벅꾸벅 졸고(zZ), 다 하면 웃으며 들썩인다.
 class _Buddy extends StatefulWidget {
   const _Buddy({required this.done, required this.total});
@@ -816,11 +819,19 @@ class _BuddyState extends State<_Buddy> with TickerProviderStateMixin {
   late final _hop = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
   // 졸기·들썩이기용 시계. 계속 돌지 않고 몇 번만 돈 뒤 쉰다 (상태가 바뀌면 다시)
   late final _loop = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat(count: 3);
+  static final _rnd = math.Random();
+  Cheer _how = Cheer.hearts;
+
+  /// 기뻐하기 ('동작 줄이기'면 말풍선만)
+  void _cheer() {
+    setState(() => _how = _how.next(_rnd));
+    _hop.forward(from: 0);
+  }
 
   @override
   void didUpdateWidget(_Buddy old) {
     super.didUpdateWidget(old);
-    if (widget.done > old.done && !AppMotion.reduced(context)) _hop.forward(from: 0);
+    if (widget.done > old.done) _cheer();
     if (widget.done != old.done) _loop.repeat(count: 3);
   }
 
@@ -843,91 +854,77 @@ class _BuddyState extends State<_Buddy> with TickerProviderStateMixin {
           : sleepy
           ? '미니미가 졸고 있어요'
           : '미니미',
-      child: SizedBox(
-        width: 64,
-        height: 76,
-        child: AnimatedBuilder(
-          animation: Listenable.merge([_hop, _loop]),
-          builder: (context, _) {
-            final h = _hop.value, l = _loop.isAnimating ? _loop.value : 0.25;
-            // 폴짝: 위로 솟았다 내려온다 (처음 0.45 동안)
-            final jump = h < 0.45 ? math.sin(h / 0.45 * math.pi) * 12 : 0.0;
-            final bounce = allDone && !still ? (math.sin(l * 2 * math.pi * 2)).abs() * 3 : 0.0;
-            final nod = sleepy && !still ? math.sin(l * 2 * math.pi) * 0.05 : 0.0;
-            return Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.bottomCenter,
-              children: [
-                Transform.translate(
-                  offset: Offset(0, -jump - bounce),
-                  child: Transform.rotate(
-                    angle: nod,
-                    alignment: Alignment.bottomCenter,
-                    child: MinimiView(profile: s.profile, happy: allDone || (h > 0 && h < 1), width: 58),
-                  ),
-                ),
-                // 체크했을 때 하트가 떠올라 사라진다
-                if (h > 0 && h < 1)
-                  Positioned(
-                    top: 4 - 26 * h,
-                    right: 2,
-                    child: Opacity(
-                      opacity: (1 - h).clamp(0, 1),
-                      child: Transform.scale(scale: 0.6 + 0.6 * math.min(1, h * 3), child: const _PixelHeart()),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _cheer,
+        child: SizedBox(
+          width: 64,
+          height: 76,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_hop, _loop]),
+            builder: (context, _) {
+              final h = _hop.value, l = _loop.isAnimating ? _loop.value : 0.25;
+              final cheering = h > 0 && h < 1;
+              final (sway, jump) = cheering && !still ? _how.motion(h) : (0.0, 0.0);
+              // 빙글: 세로축으로 한 바퀴
+              final spin = cheering && !still && _how == Cheer.spin ? h * 2 * math.pi : 0.0;
+              final bounce = allDone && !still ? (math.sin(l * 2 * math.pi * 2)).abs() * 3 : 0.0;
+              final nod = sleepy && !still ? math.sin(l * 2 * math.pi) * 0.05 : 0.0;
+              return Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.bottomCenter,
+                children: [
+                  Transform.translate(
+                    offset: Offset(sway, -jump - bounce),
+                    child: Transform(
+                      alignment: Alignment.center,
+                      transform: Matrix4.rotationY(spin),
+                      child: Transform.rotate(
+                        angle: nod,
+                        alignment: Alignment.bottomCenter,
+                        child: MinimiView(profile: s.profile, happy: allDone || cheering, width: 58),
+                      ),
                     ),
                   ),
-                if (sleepy)
-                  for (var i = 0; i < 2; i++)
-                    () {
-                      // 쉬는 동안·'동작 줄이기'면 zZ 가 제자리에 떠 있다
-                      final p = _loop.isAnimating && !still ? (l + i * 0.5) % 1 : 0.5;
-                      return Positioned(
-                        top: 6 - 18 * p,
-                        right: -4 + 10 * p + i * 4,
-                        child: Opacity(
-                          opacity: math.sin(p * math.pi),
-                          child: Text(
-                            i == 0 ? 'z' : 'Z',
-                            style: TextStyle(
-                              fontSize: 13 + 4.0 * i,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primaryInk,
+                  // 기뻐하는 말풍선이 살짝 떠올랐다 사라진다
+                  if (cheering)
+                    Positioned(
+                      top: -16 - 8 * h,
+                      right: -14,
+                      child: Opacity(
+                        opacity: h < 0.75 ? 1 : ((1 - h) / 0.25).clamp(0.0, 1.0),
+                        child: MinimiBubbleIcon(_how.bubble),
+                      ),
+                    ),
+                  if (sleepy)
+                    for (var i = 0; i < 2; i++)
+                      () {
+                        // 쉬는 동안·'동작 줄이기'면 zZ 가 제자리에 떠 있다
+                        final p = _loop.isAnimating && !still ? (l + i * 0.5) % 1 : 0.5;
+                        return Positioned(
+                          top: 6 - 18 * p,
+                          right: -4 + 10 * p + i * 4,
+                          child: Opacity(
+                            opacity: math.sin(p * math.pi),
+                            child: Text(
+                              i == 0 ? 'z' : 'Z',
+                              style: TextStyle(
+                                fontSize: 13 + 4.0 * i,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primaryInk,
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    }(),
-              ],
-            );
-          },
+                        );
+                      }(),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
-}
-
-/// 7×6 픽셀 하트
-class _PixelHeart extends StatelessWidget {
-  const _PixelHeart();
-  static const _rows = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(size: const Size(14, 12), painter: _HeartPainter());
-}
-
-class _HeartPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = AppColors.primary;
-    for (final (y, row) in _PixelHeart._rows.indexed) {
-      for (var x = 0; x < row.length; x++) {
-        if (row[x] == 'X') canvas.drawRect(Rect.fromLTWH(x * 2.0, y * 2.0, 2, 2), p);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_HeartPainter old) => false;
 }
 
 /// [active]가 켜지는 순간 [child] 둘레로 픽셀 별 여섯 개가 터져 흩어진다. 처음 그릴 때는 터지지 않는다.

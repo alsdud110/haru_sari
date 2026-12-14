@@ -141,6 +141,111 @@ Paint _p(Color c) => Paint()..color = c;
 
 RRect _rr(Rect r, double rad) => RRect.fromRectAndRadius(r, Radius.circular(rad));
 
+Paint _px(int rgb) => Paint()
+  ..color = Color(0xFF000000 | rgb)
+  ..isAntiAlias = false;
+
+/// 유리 반사: 비스듬한 빛줄기 두 개. 유리를 칠한 뒤, 창살 전에 부른다.
+void _windowShine(Canvas c, Path glass, {int shine = 0xE3EEF7}) {
+  final b = glass.getBounds();
+  Offset at(double x, double y) => Offset(b.left + b.width * x, b.top + b.height * y);
+  c.save();
+  c.clipPath(glass);
+  for (final (x, w) in [(0.6, 0.1), (0.76, 0.04)]) {
+    c.drawPath(Path()..addPolygon([at(x, 0.04), at(x + w, 0.04), at(x + w - 0.16, 0.44), at(x - 0.16, 0.44)], true), _px(shine));
+  }
+  c.restore();
+}
+
+/// 창문 입체감: 유리가 벽 안쪽으로 들어가 보이게 한다. 창살까지 그린 뒤, 커튼 전에 부른다.
+/// (벽 기울이기 전 좌표라 위·왼쪽, 아래·오른쪽은 그림 기준. 오른쪽 벽에서는 그림째 뒤집힌다.)
+/// - 위·왼쪽: 창틀이 유리에 드리운 그림자 [shade]
+/// - 아래·오른쪽: 벽 두께만큼 보이는 안쪽 벽면, 빛 받는 밝은 면 [ledge]
+void _windowDepth(Canvas c, Path glass, double unit, {required int shade, int ledge = 0xEADBC7}) {
+  Paint p(int rgb) => _px(rgb);
+  final d = math.max(2.0, (unit * 0.05).roundToDouble());
+  c.drawPath(Path.combine(PathOperation.difference, glass, glass.shift(Offset(d * 0.75, d * 0.75))), p(shade));
+  c.drawPath(Path.combine(PathOperation.difference, glass, glass.shift(Offset(-d, -d))), p(ledge));
+}
+
+// ───────── 벽 장식 입체 도우미 ─────────
+// 모두 벽 기울이기 전 좌표. 벽에서 튀어나온 쪽은 (+d, +d), 벽 쪽은 (-d, -d) 방향이다.
+
+typedef _Unit = Rect Function(double l, double t, double r, double b);
+
+/// [shape]를 [mid]로 칠하고 위·왼쪽 가장자리는 [light], 아래·오른쪽은 [dark]로 [d]픽셀씩 (빛은 왼쪽 위에서).
+void _bevel(Canvas c, Path shape, double d, int light, int mid, int dark) {
+  c.drawPath(shape, _px(mid));
+  c.drawPath(Path.combine(PathOperation.difference, shape, shape.shift(Offset(d, d))), _px(light));
+  c.drawPath(Path.combine(PathOperation.difference, shape, shape.shift(Offset(-d, -d))), _px(dark));
+}
+
+/// 움푹 들어간 면: 위·왼쪽에 [d]픽셀 그늘
+void _inset(Canvas c, Path shape, double d, int shade) =>
+    c.drawPath(Path.combine(PathOperation.difference, shape, shape.shift(Offset(d, d))), _px(shade));
+
+/// 액자 유리 반짝임: 그림 오른쪽 위에 짧은 사선 두 줄
+void _glint(Canvas c, Rect art, {int color = 0xFFF8EE}) {
+  Offset at(double x, double y) => Offset(art.left + art.width * x, art.top + art.height * y);
+  final u = math.max(1.0, art.width * 0.05);
+  for (final (x, len) in [(0.72, 0.22), (0.86, 0.12)]) {
+    c.drawPath(
+        Path()..addPolygon([at(x, 0.08), at(x, 0.08) + Offset(u, 0), at(x - len * 0.6, 0.08 + len) + Offset(u, 0), at(x - len * 0.6, 0.08 + len)], true),
+        _px(color));
+  }
+}
+
+/// 나무 테 액자: 베벨 테 + 크림색 매트. 그림 자리(Rect)를 돌려준다.
+Rect _woodFrame(Canvas c, _Unit f, {double border = 0.1, double mat = 0.05}) {
+  final all = f(0, 0, 1, 1);
+  final d = math.max(1.0, (all.width * border / 2).floorToDouble());
+  const wd = PixelPalette.wood;
+  _bevel(c, Path()..addRect(all), d, wd[1], wd[2], wd[3]);
+  final inner = f(border, border, 1 - border, 1 - border);
+  c.drawRect(inner, _px(PixelPalette.cream[0]));
+  _inset(c, Path()..addRect(inner), 1, PixelPalette.cream[3]);
+  return inner.deflate(all.width * mat);
+}
+
+/// 벽 선반 판자: 윗면(밝게)·앞면·왼쪽 옆면·아래 그늘·받침 둘. [y]는 앞면 위 변, [t]는 앞면 두께.
+/// 물건을 세울 바닥 y를 돌려준다 (윗면 가운데쯤).
+double _shelfBoard(Canvas c, _Unit f, {double y = 0.84, double t = 0.07, List<int> ramp = PixelPalette.wood}) {
+  final all = f(0, 0, 1, 1);
+  final dx = 4 / all.width, dy = 4 / all.height;
+  Offset at(double x, double yy) => f(x, yy, x, yy).topLeft;
+  for (final x in [0.16, 0.78]) {
+    // 받침 (ㄱ자 쇠)
+    c.drawPath(Path()..addPolygon([at(x, y + t), at(x + 0.06, y + t), at(x + 0.06, y + t + 0.02), at(x + 0.02, 1), at(x, 1)], true), _px(ramp[3]));
+  }
+  c.drawPath(Path()..addPolygon([at(dx, y), at(1, y), at(1 - dx, y - dy), at(0, y - dy)], true), _px(ramp[0])); // 윗면
+  c.drawPath(Path()..addPolygon([at(0, y - dy), at(dx, y), at(dx, y + t), at(0, y + t - dy)], true), _px(ramp[2])); // 옆면
+  c.drawRect(f(dx, y, 1, y + t), _px(ramp[1])); // 앞면
+  c.drawRect(f(dx, y + t - 1 / all.height, 1, y + t), _px(ramp[2]));
+  return y - dy * 0.4;
+}
+
+/// 선반 위에 세운 상자 (책·바구니·화분): 앞면 + 윗면(벽 쪽으로 [depth]픽셀). 왼쪽 가장자리는 한 단 어둡게.
+void _standing(Canvas c, _Unit f, double l, double top, double r, double base, int front, int topColor, int edge, {double depth = 3}) {
+  final all = f(0, 0, 1, 1);
+  final dx = depth / all.width, dy = depth / all.height;
+  Offset at(double x, double y) => f(x, y, x, y).topLeft;
+  c.drawPath(Path()..addPolygon([at(l, top), at(r, top), at(r - dx, top - dy), at(l - dx, top - dy)], true), _px(topColor));
+  c.drawRect(f(l, top, r, base), _px(front));
+  c.drawRect(f(l, top, l + 1 / all.width, base), _px(edge));
+}
+
+/// 창밖 먼 언덕 두 겹 (유리 안쪽만)
+void _windowHills(Canvas c, Path glass) {
+  final b = glass.getBounds();
+  c.save();
+  c.clipPath(glass);
+  c.drawOval(Rect.fromLTRB(b.left - b.width * 0.3, b.top + b.height * 0.7, b.left + b.width * 0.7, b.bottom + b.height * 0.5),
+      Paint()..color = Color(0xFF000000 | PixelPalette.sage[1]));
+  c.drawOval(Rect.fromLTRB(b.left + b.width * 0.35, b.top + b.height * 0.78, b.right + b.width * 0.4, b.bottom + b.height * 0.5),
+      Paint()..color = Color(0xFF000000 | PixelPalette.sage[2]));
+  c.restore();
+}
+
 /// 가구 하나를 [r] 영역 안에 그린다. 상점 썸네일도 이 함수를 쓴다.
 void drawFurniture(Canvas c, ShopItem item, Rect r) {
   final w = r.width, h = r.height;
@@ -174,9 +279,13 @@ void drawFurniture(Canvas c, ShopItem item, Rect r) {
         glass.width * 0.1,
         _p(const Color(0xFFFFF2D6)),
       );
+      final pane = Path()..addRect(glass);
+      _windowHills(c, pane);
+      _windowShine(c, pane);
       final bar = _p(Colors.white);
       c.drawRect(Rect.fromCenter(center: glass.center, width: w * 0.04, height: glass.height), bar);
       c.drawRect(Rect.fromCenter(center: glass.center, width: glass.width, height: w * 0.04), bar);
+      _windowDepth(c, pane, w, shade: PixelPalette.sky[2]);
       // 커튼
       final cur = _p(AppColors.primarySoft);
       c.drawPath(
@@ -197,29 +306,60 @@ void drawFurniture(Canvas c, ShopItem item, Rect r) {
           ..close(),
         cur,
       );
+      // 커튼 주름: 커튼 곡선을 따라 짙은 줄 두 개씩
+      final fold = Paint()
+        ..color = Color.lerp(AppColors.primarySoft, AppColors.primary, 0.35)!
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.5, w * 0.025)
+        ..isAntiAlias = false;
+      for (final k in [0.03, 0.09]) {
+        c.drawPath(
+            Path()
+              ..moveTo(frame.left + w * k, frame.top - h * 0.04)
+              ..quadraticBezierTo(frame.left + w * (k - 0.02), frame.center.dy, frame.left + w * (k + 0.02), frame.bottom + h * 0.06),
+            fold);
+        c.drawPath(
+            Path()
+              ..moveTo(frame.right - w * k, frame.top - h * 0.04)
+              ..quadraticBezierTo(frame.right - w * (k - 0.02), frame.center.dy, frame.right - w * (k + 0.02), frame.bottom + h * 0.06),
+            fold);
+      }
       c.drawRect(f(-0.06, -0.08, 1.06, -0.03), _p(AppColors.woodDark));
 
     case RoomSlot.wallDecor:
-      c.drawRect(f(0, 0, 1, 1), _p(AppColors.woodDark));
-      final art = f(0.1, 0.1, 0.9, 0.9);
+      final art = _woodFrame(c, f);
+      c.save();
+      c.clipRect(art);
       c.drawRect(art, _p(const Color(0xFFFBE3CF)));
-      c.drawCircle(Offset(art.center.dx, art.top + art.height * 0.62), art.width * 0.24, _p(AppColors.primary));
+      c.drawCircle(Offset(art.center.dx, art.top + art.height * 0.62), art.width * 0.26, _p(AppColors.primary));
       c.drawRect(
         Rect.fromLTRB(art.left, art.top + art.height * 0.66, art.right, art.bottom),
         _p(const Color(0xFFE9B99A)),
       );
+      c.restore();
+      _glint(c, art);
 
     case RoomSlot.shelf:
-      c.drawRect(f(0, 0.82, 1, 0.92), _p(AppColors.wood));
-      final books = [AppColors.sage, AppColors.primary, AppColors.sky, AppColors.coin, const Color(0xFFC9A3C9)];
-      var x = 0.06;
+      final base = _shelfBoard(c, f);
+      // 높이가 다른 책 다섯 권 (책등에 띠 하나) + 눕혀 쌓은 두 권 + 작은 화분
+      const books = [PixelPalette.sage, PixelPalette.terracotta, PixelPalette.sky, PixelPalette.butter, PixelPalette.lavender];
+      var x = 0.08;
       for (var i = 0; i < books.length; i++) {
-        final bw = 0.1 + (i % 2) * 0.03;
-        final top = 0.30 + (i % 3) * 0.1;
-        c.drawRRect(_rr(f(x, top, x + bw, 0.82), 2), _p(books[i]));
-        x += bw + 0.02;
+        final ramp = books[i];
+        final bw = 0.07 + (i % 2) * 0.02;
+        final top = 0.3 + (i * 7 % 3) * 0.09;
+        _standing(c, f, x, top, x + bw, base, ramp[1], ramp[0], ramp[2]);
+        c.drawRect(f(x, top + (base - top) * 0.22, x + bw, top + (base - top) * 0.22 + 0.04), _px(PixelPalette.cream[0]));
+        x += bw + 0.01;
       }
-      c.drawCircle(Offset(r.left + w * 0.86, r.top + h * 0.68), w * 0.07, _p(AppColors.sageSoft));
+      // 눕혀 쌓은 책 두 권
+      x += 0.02;
+      _standing(c, f, x, base - 0.09, x + 0.2, base, PixelPalette.terracotta[2], PixelPalette.terracotta[1], PixelPalette.terracotta[3]);
+      _standing(c, f, x + 0.02, base - 0.17, x + 0.18, base - 0.09, PixelPalette.sage[2], PixelPalette.sage[1], PixelPalette.sage[3]);
+      // 작은 화분
+      _standing(c, f, 0.82, 0.62, 0.92, base, PixelPalette.terracotta[1], PixelPalette.terracotta[0], PixelPalette.terracotta[2]);
+      c.drawOval(f(0.78, 0.42, 0.96, 0.62), _px(PixelPalette.sage[2]));
+      c.drawOval(f(0.8, 0.44, 0.88, 0.54), _px(PixelPalette.sage[1]));
 
     case RoomSlot.bed:
       final frameColor = item.variant == 1 ? const Color(0xFFEDE3D6) : AppColors.wood;
@@ -429,16 +569,23 @@ bool _drawPatternWall(Canvas c, ShopItem item, Rect Function(double, double, dou
   final pattern = patternOfId(id);
   switch (id.split('_').first) {
     case 'shelf':
-      box(0, 0.82, 1, 0.94, wood[1]);
-      cloth(0.06, 0.3, 0.42, 0.82, pattern, 6, 4); // 바구니 둘
-      cloth(0.48, 0.44, 0.76, 0.82, pattern, 4, 3);
-      box(0.82, 0.56, 0.94, 0.82, cream[1]); // 작은 병
-      box(0.84, 0.5, 0.92, 0.56, wood[0]);
+      final base = _shelfBoard(c, f);
+      // 바구니 둘: 안쪽이 보이는 윗면(어둡게) + 무늬 앞면 + 테두리
+      for (final (l, t, r, nx, ny) in [(0.08, 0.36, 0.44, 6, 4), (0.5, 0.5, 0.76, 4, 3)]) {
+        _standing(c, f, l, t, r, base, ramp[1], ramp[2], ramp[2], depth: 4);
+        cloth(l, t, r, base, pattern, nx, ny);
+        box(l, t, r, t + 0.05, ramp[2]); // 테
+      }
+      _standing(c, f, 0.82, 0.58, 0.93, base, cream[1], cream[0], cream[2]); // 작은 병
+      _standing(c, f, 0.84, 0.52, 0.91, 0.58, wood[1], wood[0], wood[2], depth: 2); // 마개
     case 'frame':
-      box(0, 0, 1, 1, wood[2]);
-      cloth(0.12, 0.1, 0.88, 0.9, pattern, 4, 4);
+      final all = f(0, 0, 1, 1);
+      _bevel(c, Path()..addRect(all), math.max(1.0, (all.width * 0.05).floorToDouble()), wood[1], wood[2], wood[3]);
+      cloth(0.1, 0.1, 0.9, 0.9, pattern, 4, 4);
+      _inset(c, Path()..addRect(f(0.1, 0.1, 0.9, 0.9)), 1, ramp[2]);
       box(0.3, 0.32, 0.7, 0.68, cream[0]); // 가운데 그림
       box(0.4, 0.42, 0.6, 0.58, ramp[2]);
+      _glint(c, f(0.1, 0.1, 0.9, 0.9));
     case 'tapestry':
       box(0, 0, 1, 0.08, wood[2]); // 봉
       box(0.08, 0.08, 0.92, 0.9, cream[0]);
@@ -451,10 +598,17 @@ bool _drawPatternWall(Canvas c, ShopItem item, Rect Function(double, double, dou
     case 'window':
       box(0.1, 0.06, 0.9, 1, cream[0]); // 창틀
       box(0.16, 0.12, 0.84, 0.94, sky[0]);
+      final pane = Path()..addRect(f(0.16, 0.12, 0.84, 0.94));
+      _windowHills(c, pane);
+      _windowShine(c, pane);
       box(0.48, 0.12, 0.52, 0.94, cream[0]);
       box(0.16, 0.5, 0.84, 0.54, cream[0]);
+      _windowDepth(c, pane, f(0, 0, 1, 1).width, shade: sky[2]);
       cloth(0, 0.06, 0.26, 1, pattern, 4, 8); // 커튼 둘
       cloth(0.74, 0.06, 1, 1, pattern, 4, 8);
+      for (final x in [0.07, 0.16, 0.8, 0.89]) {
+        box(x, 0.06, x + 0.025, 1, ramp[2]); // 커튼 주름
+      }
       box(0, 0, 1, 0.06, wood[2]); // 봉
     default:
       return false;
@@ -478,17 +632,15 @@ bool _drawWallExtra(Canvas c, ShopItem item, Rect Function(double, double, doubl
   void fill(double l, double t, double r, double b, int rgb) => c.drawRect(f(l, t, r, b), _p(px(rgb)));
   const sg = PixelPalette.sage, gd = PixelPalette.butter;
   final rd = PixelPalette.hair[6];
-  void frame(Color inner) {
-    c.drawRect(all, _p(AppColors.woodDark));
-    c.drawRect(f(0.1, 0.1, 0.9, 0.9), _p(inner));
-  }
+  void frame(Color inner) => c.drawRect(_woodFrame(c, f, mat: 0.04), _p(inner));
 
   if (_drawPatternWall(c, item, f)) return true;
   switch (item.id) {
     case 'frame_sea':
       frame(px(PixelPalette.sky[0]));
-      c.drawRect(f(0.1, 0.55, 0.9, 0.9), _p(px(PixelPalette.sky[2])));
+      c.drawRect(f(0.14, 0.55, 0.86, 0.86), _p(px(PixelPalette.sky[2])));
       c.drawCircle(f(0.6, 0.2, 0.8, 0.4).center, w * 0.09, _p(px(PixelPalette.butter[1])));
+      _glint(c, f(0.14, 0.14, 0.86, 0.86));
     case 'frame_flower':
       frame(px(PixelPalette.cream[0]));
       c.drawRect(f(0.48, 0.5, 0.52, 0.85), _p(px(PixelPalette.sage[2])));
@@ -496,18 +648,32 @@ bool _drawWallExtra(Canvas c, ShopItem item, Rect Function(double, double, doubl
         c.drawCircle(f(x, y, x, y).topLeft, w * 0.1, _p(px(PixelPalette.hair[4][1])));
       }
       c.drawCircle(f(0.5, 0.41, 0.5, 0.41).topLeft, w * 0.07, _p(px(PixelPalette.butter[1])));
+      _glint(c, f(0.14, 0.14, 0.86, 0.86));
     case 'clock_round':
-      c.drawOval(all, _p(AppColors.woodDark));
-      c.drawOval(f(0.1, 0.1, 0.9, 0.9), _p(px(PixelPalette.cream[0])));
-      final hand = Paint()
-        ..color = px(PixelPalette.ink[0])
-        ..strokeWidth = math.max(1.5, w * 0.05)
-        ..strokeCap = StrokeCap.round;
-      c.drawLine(all.center, f(0.5, 0.24, 0.5, 0.24).topLeft, hand);
-      c.drawLine(all.center, f(0.68, 0.58, 0.68, 0.58).topLeft, hand);
+      const wd = PixelPalette.wood;
+      _bevel(c, Path()..addOval(all), math.max(1.0, (w * 0.05).floorToDouble()), wd[1], wd[2], wd[3]);
+      final face = Path()..addOval(f(0.1, 0.1, 0.9, 0.9));
+      c.drawPath(face, _px(PixelPalette.cream[0]));
+      _inset(c, face, math.max(1.0, (w * 0.04).floorToDouble()), PixelPalette.cream[2]);
+      for (final (x, y) in [(0.5, 0.18), (0.82, 0.5), (0.5, 0.82), (0.18, 0.5)]) {
+        c.drawRect(Rect.fromCenter(center: at(x, y), width: math.max(1, w * 0.05), height: math.max(1, w * 0.05)), _px(PixelPalette.ink[0]));
+      }
+      final sw = math.max(1.5, w * 0.05);
+      Paint hand(int rgb) => Paint()
+        ..color = px(rgb)
+        ..strokeWidth = sw
+        ..strokeCap = StrokeCap.square
+        ..isAntiAlias = false;
+      const sh = Offset(1, 1); // 바늘 그림자
+      for (final (o, rgb) in [(sh, PixelPalette.cream[3]), (Offset.zero, PixelPalette.ink[1])]) {
+        c.drawLine(all.center + o, at(0.5, 0.26) + o, hand(rgb));
+        c.drawLine(all.center + o, at(0.68, 0.58) + o, hand(rgb));
+      }
+      dot(0.5, 0.5, 0.04, PixelPalette.terracotta[2]);
     case 'mirror_round':
-      c.drawOval(all, _p(px(PixelPalette.butter[2])));
+      _bevel(c, Path()..addOval(all), math.max(1.0, (w * 0.04).floorToDouble()), PixelPalette.butter[1], PixelPalette.butter[2], PixelPalette.butter[3]);
       c.drawOval(f(0.08, 0.06, 0.92, 0.94), _p(px(PixelPalette.sky[0])));
+      _inset(c, Path()..addOval(f(0.08, 0.06, 0.92, 0.94)), 1, PixelPalette.sky[2]);
       c.drawOval(f(0.5, 0.2, 0.72, 0.5), _p(px(PixelPalette.cream[0])));
     case 'poster_night':
       c.drawRect(all, _p(px(PixelPalette.hair[5][2])));
@@ -519,13 +685,16 @@ bool _drawWallExtra(Canvas c, ShopItem item, Rect Function(double, double, doubl
       c.drawOval(all, _p(Colors.white));
       final glass = f(0.07, 0.07, 0.93, 0.93);
       c.drawOval(glass, _p(px(PixelPalette.sky[1])));
+      _windowShine(c, Path()..addOval(glass));
       c.drawRect(Rect.fromCenter(center: all.center, width: w * 0.04, height: glass.height), _p(Colors.white));
       c.drawRect(Rect.fromCenter(center: all.center, width: glass.width, height: w * 0.04), _p(Colors.white));
+      _windowDepth(c, Path()..addOval(glass), w, shade: PixelPalette.sky[2]);
     case 'window_blind' || 'window_night':
       final night = item.id == 'window_night';
       c.drawRRect(_rr(all, 6), _p(Colors.white));
       final glass = f(0.06, 0.06, 0.94, 0.94);
       c.drawRect(glass, _p(px(night ? PixelPalette.hair[5][2] : PixelPalette.sky[1])));
+      _windowShine(c, Path()..addRect(glass), shine: night ? PixelPalette.hair[5][1] : PixelPalette.sky[0]);
       if (night) {
         c.drawCircle(f(0.7, 0.3, 0.7, 0.3).topLeft, w * 0.09, _p(px(PixelPalette.butter[1])));
         for (final (x, y) in [(0.2, 0.25), (0.4, 0.6), (0.82, 0.7), (0.25, 0.8)]) {
@@ -537,16 +706,20 @@ bool _drawWallExtra(Canvas c, ShopItem item, Rect Function(double, double, doubl
           c.drawRect(f(0.06, y, 0.94, y + 0.06), _p(px(PixelPalette.cream[1])));
         }
       }
+      _windowDepth(c, Path()..addRect(glass), w, shade: night ? PixelPalette.ink[1] : PixelPalette.sky[2]);
       c.drawRect(f(-0.04, 0.94, 1.04, 1.02), _p(Colors.white));
     case 'shelf_plant':
-      c.drawRect(f(0, 0.82, 1, 0.92), _p(AppColors.wood));
-      for (final (x, leaf) in [
-        (0.12, PixelPalette.sage[2]),
-        (0.44, PixelPalette.sage[1]),
-        (0.76, PixelPalette.sage[3]),
+      final base = _shelfBoard(c, f);
+      const tc = PixelPalette.terracotta;
+      for (final (x, leaf, hi) in [
+        (0.12, PixelPalette.sage[2], PixelPalette.sage[1]),
+        (0.44, PixelPalette.sage[1], PixelPalette.sage[0]),
+        (0.74, PixelPalette.sage[3], PixelPalette.sage[2]),
       ]) {
-        c.drawRRect(_rr(f(x, 0.55, x + 0.14, 0.82), 2), _p(px(PixelPalette.terracotta[1])));
-        c.drawOval(f(x - 0.04, 0.2, x + 0.18, 0.6), _p(px(leaf)));
+        _standing(c, f, x, 0.58, x + 0.14, base, tc[1], tc[0], tc[2]); // 화분
+        fill(x - 0.01, 0.58, x + 0.15, 0.63, tc[2]); // 화분 테
+        c.drawOval(f(x - 0.05, 0.2, x + 0.19, 0.6), _p(px(leaf)));
+        c.drawOval(f(x - 0.01, 0.24, x + 0.08, 0.4), _p(px(hi))); // 잎 빛
       }
     // ───────── 크리스마스 ─────────
     case 'wreath_xmas':
@@ -684,8 +857,10 @@ bool _drawWallExtra(Canvas c, ShopItem item, Rect Function(double, double, doubl
         c.drawPath(Path()..addPolygon([at(x, y), at(x + 0.1 * sx, y), at(x, y + 0.08)], true), _p(px(PixelPalette.cream[0]))); // 성에
       }
       c.restore();
+      _windowShine(c, Path()..addRect(glass), shine: PixelPalette.hair[5][1]);
       fill(0.48, 0.12, 0.52, 0.94, PixelPalette.cream[0]);
       fill(0.16, 0.5, 0.84, 0.53, PixelPalette.cream[0]);
+      _windowDepth(c, Path()..addRect(glass), w, shade: PixelPalette.ink[1]);
       fill(0.08, 0.94, 0.92, 1, PixelPalette.cream[2]); // 창턱
       // 빨간 커튼 (주름)과 금빛 끈
       for (final (l, r) in [(0.0, 0.24), (0.76, 1.0)]) {

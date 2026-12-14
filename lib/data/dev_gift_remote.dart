@@ -94,6 +94,27 @@ class DevGiftRemote extends SupabaseRemote {
   @override
   Future<Wallet> xmasBonus(String day) async => rich ? await _start(null) : super.xmasBonus(day);
 
+  static final _parcels = <String, ParcelReply>{};
+
+  // 아침 택배: 운영 서버에 올리지 않고 이 안에서 연다. 첫 상자는 아직 없는 아이템, 그다음은 번갈아 코인/아이템.
+  @override
+  Future<ParcelReply> openParcel(String day) async {
+    if (!rich) return super.openParcel(day);
+    final w = await _start(null);
+    final old = _parcels[day];
+    if (old != null) return ParcelReply(status: ParcelStatus.again, itemId: old.itemId, coins: old.coins, wallet: w);
+    const pool = ['plant_small', 'lamp_mood', 'decor_bear', 'rug_round'];
+    final item = _parcels.length.isEven ? pool.where((id) => !_bought.contains(id)).firstOrNull : null;
+    final ParcelReply r;
+    if (item != null) {
+      _bought.add(item);
+      r = ParcelReply(status: ParcelStatus.opened, itemId: item, wallet: w);
+    } else {
+      r = ParcelReply(status: ParcelStatus.opened, coins: 15, wallet: _add(15));
+    }
+    return _parcels[day] = r;
+  }
+
   @override
   Future<List<RewardNotice>> rewardNotices() async {
     if (!gifts) return super.rewardNotices();

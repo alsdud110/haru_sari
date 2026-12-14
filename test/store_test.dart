@@ -24,6 +24,7 @@ class FakeReminders implements Reminders {
   AlarmSettings? lastSettings;
   Set<String> lastDone = {};
   List<FriendAlarm> lastFriendAlarms = const [];
+  bool lastParcelOpenedToday = false;
 
   /// 있으면 알림 걸기가 이것이 끝날 때까지 멈춰 있다 (오래 걸리는 알림 걸기를 흉내 낸다).
   Completer<void>? gate;
@@ -35,8 +36,10 @@ class FakeReminders implements Reminders {
     required AlarmSettings settings,
     Set<String> doneToday = const {},
     List<FriendAlarm> friendAlarms = const [],
+    bool parcelOpenedToday = false,
   }) async {
     lastFriendAlarms = friendAlarms;
+    lastParcelOpenedToday = parcelOpenedToday;
     syncs++;
     running++;
     if (running > maxRunning) maxRunning = running;

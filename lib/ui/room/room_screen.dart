@@ -11,6 +11,7 @@ import '../../theme/tokens.dart';
 import '../ad_coin_button.dart';
 import '../settings.dart';
 import '../motion.dart';
+import '../parcel.dart';
 import '../widgets.dart';
 import 'iso_room_view.dart';
 import 'room_editor_screen.dart';
@@ -50,7 +51,15 @@ class RoomScreen extends StatelessWidget {
             const SizedBox(height: Space.lg),
             FullBleed(
               height: FullBleed.heightFor(context),
-              child: RoomViewport(builder: (context, fit) => IsoRoomView(fit: fit)),
+              child: RoomViewport(
+                builder: (context, fit) => Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(child: IsoRoomView(fit: fit)),
+                    RoomParcel(fit: fit), // 바닥 앞쪽 빈 칸의 택배 (상자가 왔을 때만)
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: Space.sm),
             Text(

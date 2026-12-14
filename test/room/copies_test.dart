@@ -31,23 +31,37 @@ void main() {
     expect(m['chair_wood@2'], isNotNull);
   });
 
-  test('하나 더 놓으면 사지 않고 4개까지 놓인다', () {
+  test('하나 더 놓으면 사지 않고 놓인다. 개수 제한 없이 방에 자리가 있는 만큼', () {
     final s = makeState();
     final coins = s.profile.coins;
     final keys = <String>[];
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 5; i++) {
       final r = s.addCopy('chair_wood');
       expect(r.status, CopyStatus.ok);
       keys.add(r.key!);
     }
-    expect(keys, ['chair_wood@2', 'chair_wood@3', 'chair_wood@4']);
-    expect(s.addCopy('chair_wood').status, CopyStatus.tooMany);
-    expect(s.placedCount('chair_wood'), RoomLayout.maxCopies);
+    expect(keys, ['chair_wood@2', 'chair_wood@3', 'chair_wood@4', 'chair_wood@5', 'chair_wood@6']);
+    expect(s.placedCount('chair_wood'), 6, reason: '예전 상한(4개)을 넘어 놓인다');
     expect(s.profile.coins, coins, reason: '코인을 쓰지 않는다');
     expect(s.placedFurniture.where((i) => i.id == 'chair_wood').length, 1, reason: '목록에는 한 번만');
     // 서로 겹치지 않는다
     final rects = [for (final k in s.room.keysOf('chair_wood')) s.occupancy.rectOf(k, s.room.floor[k]!)];
-    expect(rects.toSet().length, 4);
+    expect(rects.toSet().length, 6);
+  });
+
+  test('방이 꽉 찰 때까지 늘릴 수 있고, 자리가 없으면 멈춘다 (겹치지 않는다)', () {
+    final s = makeState();
+    var placed = 1;
+    CopyStatus last = CopyStatus.ok;
+    for (var i = 0; i < 300 && last == CopyStatus.ok; i++) {
+      last = s.addCopy('chair_wood').status;
+      if (last == CopyStatus.ok) placed++;
+    }
+    expect(last, CopyStatus.noRoom);
+    expect(placed, greaterThan(4));
+    expect(s.placedCount('chair_wood'), placed);
+    final rects = [for (final k in s.room.keysOf('chair_wood')) s.occupancy.rectOf(k, s.room.floor[k]!)];
+    expect(rects.toSet().length, placed);
   });
 
   test('벽 장식도 늘릴 수 있고, 벽지는 늘릴 수 없다', () {
