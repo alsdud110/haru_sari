@@ -5,7 +5,7 @@
 
 ## 지금 상태
 
-- 코드: `main` = `33b130f` **1.2.0 (15)** (`pubspec.yaml` `1.2.0+15`, `AppVersion.build = 15`). 미커밋 변경 없음.
+- 코드: `main` = `473c1ae` **1.2.0 (15)** (`pubspec.yaml` `1.2.0+15`, `AppVersion.build = 15`). 미커밋 변경 없음.
 - 검증(2026-12-29): `flutter test` 291개 통과.
 
 | 버전 | 내용 | iOS | Android |
